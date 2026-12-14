@@ -1,0 +1,23 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "IPv4": "97.0000",
+  "IPv6": "3.0000"
+ }
+}

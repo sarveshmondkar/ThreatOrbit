@@ -1,0 +1,25 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "UDP": "62.0000",
+  "TCP": "33.0000",
+  "ICMP": "3.0000",
+  "GRE": "2.0000"
+ }
+}

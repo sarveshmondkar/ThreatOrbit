@@ -1,0 +1,24 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "HTTP/2": "52.0000",
+  "HTTP/1.x": "41.0000",
+  "HTTP/3": "7.0000"
+ }
+}

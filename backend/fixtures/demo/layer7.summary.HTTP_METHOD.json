@@ -1,0 +1,26 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "GET": "72.0000",
+  "POST": "22.0000",
+  "HEAD": "3.0000",
+  "PUT": "2.0000",
+  "other": "1.0000"
+ }
+}

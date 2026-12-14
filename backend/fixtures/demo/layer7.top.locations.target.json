@@ -1,0 +1,201 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "top_0": [
+  {
+   "rank": 1,
+   "targetCountryAlpha2": "TW",
+   "targetCountryName": "Taiwan",
+   "value": "25.0183"
+  },
+  {
+   "rank": 2,
+   "targetCountryAlpha2": "US",
+   "targetCountryName": "United States",
+   "value": "16.0297"
+  },
+  {
+   "rank": 3,
+   "targetCountryAlpha2": "IR",
+   "targetCountryName": "Iran",
+   "value": "10.3717"
+  },
+  {
+   "rank": 4,
+   "targetCountryAlpha2": "NL",
+   "targetCountryName": "Netherlands",
+   "value": "5.3318"
+  },
+  {
+   "rank": 5,
+   "targetCountryAlpha2": "SG",
+   "targetCountryName": "Singapore",
+   "value": "5.0517"
+  },
+  {
+   "rank": 6,
+   "targetCountryAlpha2": "VN",
+   "targetCountryName": "Vietnam",
+   "value": "4.3326"
+  },
+  {
+   "rank": 7,
+   "targetCountryAlpha2": "TH",
+   "targetCountryName": "Thailand",
+   "value": "2.9763"
+  },
+  {
+   "rank": 8,
+   "targetCountryAlpha2": "CA",
+   "targetCountryName": "Canada",
+   "value": "2.4162"
+  },
+  {
+   "rank": 9,
+   "targetCountryAlpha2": "PL",
+   "targetCountryName": "Poland",
+   "value": "2.1476"
+  },
+  {
+   "rank": 10,
+   "targetCountryAlpha2": "CN",
+   "targetCountryName": "China",
+   "value": "2.0712"
+  },
+  {
+   "rank": 11,
+   "targetCountryAlpha2": "UA",
+   "targetCountryName": "Ukraine",
+   "value": "2.0235"
+  },
+  {
+   "rank": 12,
+   "targetCountryAlpha2": "RU",
+   "targetCountryName": "Russia",
+   "value": "1.8771"
+  },
+  {
+   "rank": 13,
+   "targetCountryAlpha2": "ZA",
+   "targetCountryName": "South Africa",
+   "value": "1.7708"
+  },
+  {
+   "rank": 14,
+   "targetCountryAlpha2": "DE",
+   "targetCountryName": "Germany",
+   "value": "1.6817"
+  },
+  {
+   "rank": 15,
+   "targetCountryAlpha2": "AU",
+   "targetCountryName": "Australia",
+   "value": "1.4875"
+  },
+  {
+   "rank": 16,
+   "targetCountryAlpha2": "BR",
+   "targetCountryName": "Brazil",
+   "value": "1.4802"
+  },
+  {
+   "rank": 17,
+   "targetCountryAlpha2": "IN",
+   "targetCountryName": "India",
+   "value": "1.3792"
+  },
+  {
+   "rank": 18,
+   "targetCountryAlpha2": "KE",
+   "targetCountryName": "Kenya",
+   "value": "1.3610"
+  },
+  {
+   "rank": 19,
+   "targetCountryAlpha2": "EG",
+   "targetCountryName": "Egypt",
+   "value": "1.3179"
+  },
+  {
+   "rank": 20,
+   "targetCountryAlpha2": "JP",
+   "targetCountryName": "Japan",
+   "value": "1.2555"
+  },
+  {
+   "rank": 21,
+   "targetCountryAlpha2": "TR",
+   "targetCountryName": "Turkey",
+   "value": "1.1518"
+  },
+  {
+   "rank": 22,
+   "targetCountryAlpha2": "MX",
+   "targetCountryName": "Mexico",
+   "value": "1.0710"
+  },
+  {
+   "rank": 23,
+   "targetCountryAlpha2": "GB",
+   "targetCountryName": "United Kingdom",
+   "value": "1.0162"
+  },
+  {
+   "rank": 24,
+   "targetCountryAlpha2": "KR",
+   "targetCountryName": "South Korea",
+   "value": "1.0063"
+  },
+  {
+   "rank": 25,
+   "targetCountryAlpha2": "CO",
+   "targetCountryName": "Colombia",
+   "value": "0.9034"
+  },
+  {
+   "rank": 26,
+   "targetCountryAlpha2": "HK",
+   "targetCountryName": "Hong Kong",
+   "value": "0.8649"
+  },
+  {
+   "rank": 27,
+   "targetCountryAlpha2": "ID",
+   "targetCountryName": "Indonesia",
+   "value": "0.7392"
+  },
+  {
+   "rank": 28,
+   "targetCountryAlpha2": "AR",
+   "targetCountryName": "Argentina",
+   "value": "0.6479"
+  },
+  {
+   "rank": 29,
+   "targetCountryAlpha2": "IL",
+   "targetCountryName": "Israel",
+   "value": "0.6311"
+  },
+  {
+   "rank": 30,
+   "targetCountryAlpha2": "FR",
+   "targetCountryName": "France",
+   "value": "0.5864"
+  }
+ ]
+}

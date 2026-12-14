@@ -1,0 +1,51 @@
+# Local data stores. `docker compose up -d` then run backend/frontend with npm (see README).
+# `docker compose --profile app up -d --build` runs the whole stack in containers.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: threatorbit
+      POSTGRES_PASSWORD: threatorbit
+      POSTGRES_DB: threatorbit
+    ports: ['5433:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U threatorbit']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports: ['6379:6379']
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  backend:
+    profiles: [app]
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://threatorbit:threatorbit@postgres:5432/threatorbit?schema=public
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: http://localhost:8080
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    # Reachable from this machine only: browsers go through the frontend's /api proxy, so the backend's
+    # per-IP rate limits can't be bypassed by spoofing X-Forwarded-For. Set BACKEND_PORT if 4000 is taken.
+    ports: ['127.0.0.1:${BACKEND_PORT:-4000}:4000']
+
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    depends_on: [backend]
+    ports: ['8080:80']
+
+volumes:
+  pgdata:
+  redisdata:

@@ -1,0 +1,226 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// L3 = network-layer (Layer 3/4) attacks, L7 = application-layer (HTTP) DDoS attacks.
+enum Layer {
+  L3
+  L7
+}
+
+/// Where a record came from. DEMO rows come from bundled fixtures and must never be shown as real intelligence.
+enum DataSource {
+  CLOUDFLARE
+  DEMO
+}
+
+enum MetricKind {
+  TOP_ORIGIN
+  TOP_TARGET
+  DISTRIBUTION
+}
+
+enum SyncStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+enum AlertType {
+  ANOMALY
+  SYSTEM
+}
+
+enum AlertSeverity {
+  INFO
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertScope {
+  GLOBAL
+  COUNTRY
+}
+
+/// ISO 3166-1 alpha-2 countries with approximate geographic centers (not attack locations).
+model Country {
+  code   String  @id @db.Char(2)
+  name   String
+  lat    Float?
+  lng    Float?
+  region String?
+
+  outgoing AttackConnection[] @relation("origin")
+  incoming AttackConnection[] @relation("target")
+}
+
+/// One normalized observation of a layer's top lists + distributions over an upstream window.
+/// A new snapshot is only stored when the content hash differs from the previous one for that layer.
+model AttackSnapshot {
+  id                String     @id @default(cuid())
+  layer             Layer
+  source            DataSource
+  windowStart       DateTime
+  windowEnd         DateTime
+  upstreamUpdatedAt DateTime?
+  /// Normalization reported by Cloudflare for the top lists (e.g. PERCENTAGE).
+  normalization     String
+  contentHash       String
+  fetchedAt         DateTime   @default(now())
+  syncLogId         String?
+
+  syncLog     SynchronizationLog? @relation(fields: [syncLogId], references: [id], onDelete: SetNull)
+  connections AttackConnection[]
+  metrics     AttackMetric[]
+
+  @@index([layer, fetchedAt])
+  @@index([fetchedAt])
+}
+
+/// Aggregated origin -> target share from /attacks/layerX/top/attacks. `value` is a share of the
+/// layer's mitigated attacks in the window (normalization on the snapshot), never an attack count.
+model AttackConnection {
+  id         String @id @default(cuid())
+  snapshotId String
+  originCode String @db.Char(2)
+  targetCode String @db.Char(2)
+  value      Float
+
+  snapshot AttackSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  origin   Country        @relation("origin", fields: [originCode], references: [code])
+  target   Country        @relation("target", fields: [targetCode], references: [code])
+
+  @@unique([snapshotId, originCode, targetCode])
+  @@index([originCode])
+  @@index([targetCode])
+}
+
+/// Ranked location shares and dimension distributions (protocol, vector, duration, ...).
+model AttackMetric {
+  id         String     @id @default(cuid())
+  snapshotId String
+  kind       MetricKind
+  /// "location" for TOP_* kinds, otherwise the Cloudflare dimension (PROTOCOL, VECTOR, ...).
+  dimension  String
+  key        String
+  value      Float
+  rank       Int?
+  unit       String     @default("percent")
+
+  snapshot AttackSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@unique([snapshotId, kind, dimension, key])
+  @@index([kind, dimension])
+}
+
+/// A whole upstream time series as returned in one fetch. Values are only comparable inside
+/// one row because Cloudflare normalizes each response (MIN0_MAX) over the requested window.
+model AttackTimeSeries {
+  id            String     @id @default(cuid())
+  /// e.g. "L3:global", "L7:global", "L3:target:US"
+  seriesKey     String
+  layer         Layer
+  countryCode   String?    @db.Char(2)
+  direction     String?
+  source        DataSource
+  normalization String
+  aggInterval   String
+  windowStart   DateTime
+  windowEnd     DateTime
+  timestamps    DateTime[]
+  values        Float[]
+  contentHash   String
+  fetchedAt     DateTime   @default(now())
+
+  @@unique([seriesKey, contentHash])
+  @@index([seriesKey, fetchedAt])
+}
+
+model Anomaly {
+  id           String   @id @default(cuid())
+  seriesKey    String
+  layer        Layer
+  countryCode  String?  @db.Char(2)
+  /// Timestamp of the anomalous data point (upstream time, not detection time).
+  timestamp    DateTime
+  value        Float
+  baselineMean Float
+  baselineStd  Float
+  zScore       Float
+  threshold    Float
+  window       Int
+  method       String   @default("rolling-zscore")
+  normalization String
+  source       DataSource
+  detectedAt   DateTime @default(now())
+
+  alerts Alert[]
+
+  @@unique([seriesKey, timestamp, source])
+  @@index([detectedAt])
+  @@index([countryCode])
+}
+
+model AlertRule {
+  id              String     @id @default(cuid())
+  name            String
+  scope           AlertScope
+  /// null = both layers
+  layer           Layer?
+  countryCode     String?    @db.Char(2)
+  zThreshold      Float      @default(3)
+  cooldownMinutes Int        @default(60)
+  enabled         Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  alerts Alert[]
+}
+
+model Alert {
+  id          String        @id @default(cuid())
+  type        AlertType
+  severity    AlertSeverity
+  title       String
+  message     String
+  dedupeKey   String
+  ruleId      String?
+  anomalyId   String?
+  countryCode String?       @db.Char(2)
+  layer       Layer?
+  read        Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  rule    AlertRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  anomaly Anomaly?   @relation(fields: [anomalyId], references: [id], onDelete: SetNull)
+
+  @@index([dedupeKey, createdAt])
+  @@index([read, createdAt])
+}
+
+model SynchronizationLog {
+  id               String     @id @default(cuid())
+  status           SyncStatus @default(RUNNING)
+  source           DataSource
+  startedAt        DateTime   @default(now())
+  finishedAt       DateTime?
+  requestCount     Int        @default(0)
+  failedRequests   Int        @default(0)
+  avgLatencyMs     Int?
+  snapshotsCreated Int        @default(0)
+  seriesCreated    Int        @default(0)
+  anomaliesFound   Int        @default(0)
+  error            String?
+
+  snapshots AttackSnapshot[]
+
+  @@index([startedAt])
+}

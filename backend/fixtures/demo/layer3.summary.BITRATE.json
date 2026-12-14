@@ -1,0 +1,26 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "UNDER_500_MBPS": "80.0000",
+  "_500_MBPS_TO_1_GBPS": "9.0000",
+  "_1_GBPS_TO_10_GBPS": "7.0000",
+  "_10_GBPS_TO_100_GBPS": "3.0000",
+  "OVER_100_GBPS": "1.0000"
+ }
+}

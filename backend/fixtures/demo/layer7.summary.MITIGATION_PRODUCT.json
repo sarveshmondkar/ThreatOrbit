@@ -1,0 +1,26 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "DDOS": "38.0000",
+  "WAF": "33.0000",
+  "BOT_MANAGEMENT": "14.0000",
+  "ACCESS_RULES": "9.0000",
+  "IP_REPUTATION": "6.0000"
+ }
+}

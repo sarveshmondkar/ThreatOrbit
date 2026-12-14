@@ -1,0 +1,27 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "UNDER_10_MINS": "70.0000",
+  "_10_MINS_TO_20_MINS": "12.0000",
+  "_20_MINS_TO_40_MINS": "8.0000",
+  "_40_MINS_TO_1_HOUR": "4.0000",
+  "_1_HOUR_TO_3_HOURS": "4.0000",
+  "OVER_3_HOURS": "2.0000"
+ }
+}

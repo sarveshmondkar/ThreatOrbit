@@ -1,0 +1,4 @@
+# Keep LF everywhere: Prettier expects it, and Dockerfiles/nginx/shell scripts run on Linux.
+* text=auto eol=lf
+*.png binary
+*.ico binary

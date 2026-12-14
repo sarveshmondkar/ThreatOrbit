@@ -1,0 +1,29 @@
+{
+ "meta": {
+  "dateRange": [
+   {
+    "startTime": "2026-01-01T00:00:00Z",
+    "endTime": "2026-01-02T00:00:00Z"
+   }
+  ],
+  "lastUpdated": "2026-01-02T00:00:00Z",
+  "normalization": "PERCENTAGE",
+  "confidenceInfo": null,
+  "units": [
+   {
+    "name": "*",
+    "value": "percent"
+   }
+  ]
+ },
+ "summary_0": {
+  "SYN Flood": "30.0000",
+  "DNS Flood": "18.0000",
+  "UDP Flood": "16.0000",
+  "ACK Flood": "9.0000",
+  "Mirai": "8.0000",
+  "RST Flood": "6.0000",
+  "SSDP": "5.0000",
+  "other": "8.0000"
+ }
+}
