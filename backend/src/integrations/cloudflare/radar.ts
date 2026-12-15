@@ -91,7 +91,7 @@ export class RadarClient {
     );
   }
 
-  timeseries(
+  async timeseries(
     layer: LayerCode,
     p: WindowParams & { aggInterval?: string; location?: string; direction?: Direction },
   ) {
@@ -101,12 +101,13 @@ export class RadarClient {
       ...l7Filter(layer),
       direction: layer === 'L3' ? p.direction : undefined,
     };
-    return fetchValidated(
+    const r = await fetchValidated(
       this.transport,
       `attacks/${segment(layer)}/timeseries`,
       params,
       timeseriesResultSchema,
     );
+    return { ...r, series: { ...r.series, values: toPercentScale(r.series.values) } };
   }
 
   timeseriesGroups(layer: LayerCode, dimension: string, p: WindowParams & { aggInterval?: string }) {
@@ -121,6 +122,14 @@ export class RadarClient {
       timeseriesGroupsResultSchema,
     );
   }
+}
+
+/**
+ * Live Radar returns MIN0_MAX series as 0-1, the demo fixtures as 0-100. Charts, alerts and CSVs all
+ * assume 0-100, so a series whose peak is at most 1 is scaled up (MIN0_MAX peaks at exactly 1 or 100).
+ */
+export function toPercentScale(values: number[]): number[] {
+  return Math.max(0, ...values) <= 1 ? values.map((v) => Math.round(v * 1e6) / 1e4) : values;
 }
 
 /** A fresh client per sync/request so request statistics are scoped to that unit of work. */

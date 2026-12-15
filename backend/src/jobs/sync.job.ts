@@ -240,6 +240,8 @@ export async function runSync() {
   const anomalies: Anomaly[] = [];
 
   try {
+    // No working token: fetch nothing rather than fail every request (the alert below says why).
+    if (state.token !== 'valid') throw new Error(`Cloudflare API token ${state.token}: no data fetched`);
     for (const layer of ['L3', 'L7'] as const) {
       if (await syncLayerSnapshot(ctx, layer)) snapshotsCreated++;
       const r = await syncSeries(ctx, layer, {});
@@ -300,15 +302,17 @@ export async function runSync() {
       60,
     );
   }
-  if (state.token === 'rejected' || state.token === 'unreachable') {
+  if (state.token !== 'valid') {
     await raiseAlert(
       {
         type: 'SYSTEM',
         severity: 'HIGH',
         title:
-          state.token === 'rejected'
-            ? 'Cloudflare API token rejected, showing demo data'
-            : 'Cloudflare Radar unreachable, showing demo data',
+          state.token === 'missing'
+            ? 'No Cloudflare API token configured, no new data'
+            : state.token === 'rejected'
+              ? 'Cloudflare API token rejected, no new data'
+              : 'Cloudflare Radar unreachable, no new data',
         message: state.detail ?? '',
         dedupeKey: `system:source:${state.token}`,
       },

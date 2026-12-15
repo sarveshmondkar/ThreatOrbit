@@ -2,10 +2,10 @@ import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useHealth, useTriggerSync } from '@/api/hooks';
 import { Panel, Stat } from '@/components/shared/Panel';
-import { ErrorState, LoadingBlock } from '@/components/shared/States';
+import { ErrorState, PageSkeleton } from '@/components/shared/States';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ago, dateTime, DEMO_REASON } from '@/utils/format';
+import { ago, dateTime, TOKEN_PROBLEM } from '@/utils/format';
 
 const Dot = ({ ok }: { ok: boolean | null }) => (
   <span className={cn('inline-block size-2 rounded-full', ok === null ? 'bg-muted-foreground' : ok ? 'bg-ok' : 'bg-threat')} aria-label={ok === null ? 'unknown' : ok ? 'healthy' : 'unhealthy'} />
@@ -14,7 +14,7 @@ const Dot = ({ ok }: { ok: boolean | null }) => (
 export default function HealthPage() {
   const h = useHealth();
   const sync = useTriggerSync();
-  if (h.isPending) return <div className="p-4"><LoadingBlock className="h-96" /></div>;
+  if (h.isPending) return <PageSkeleton />;
   if (h.isError) return <div className="p-4"><ErrorState error={h.error} onRetry={() => h.refetch()} /></div>;
   const d = h.data;
   const statusTone = d.sync.last?.status === 'SUCCESS' ? 'ok' : d.sync.last?.status === 'FAILED' ? 'threat' : 'l7';
@@ -36,7 +36,7 @@ export default function HealthPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 xl:grid-cols-6">
-        <Stat tone={d.mode === 'DEMO' ? (d.cloudflare.configured ? 'threat' : 'l7') : d.cloudflare.reachable === false ? 'threat' : 'ok'} label="Cloudflare Radar API" value={d.mode === 'DEMO' ? { missing: 'Demo mode', rejected: 'Token rejected', unreachable: 'Unreachable' }[d.cloudflare.token as string] ?? 'Demo mode' : d.cloudflare.reachable === false ? 'Failing' : 'Connected'} hint={d.mode === 'DEMO' ? `showing demo data · ${DEMO_REASON[d.cloudflare.token] ?? ''}` : `${d.cloudflare.lastRequestCount} requests, ${d.cloudflare.lastFailedRequests} failed (last sync)`} />
+        <Stat tone={TOKEN_PROBLEM[d.cloudflare.token] ? 'threat' : d.cloudflare.reachable === false ? 'threat' : 'ok'} label="Cloudflare Radar API" value={{ missing: 'No token', rejected: 'Token rejected', unreachable: 'Unreachable' }[d.cloudflare.token as string] ?? (d.cloudflare.reachable === false ? 'Failing' : 'Connected')} hint={TOKEN_PROBLEM[d.cloudflare.token] ? `no new data · ${TOKEN_PROBLEM[d.cloudflare.token]}` : `${d.cloudflare.lastRequestCount} requests, ${d.cloudflare.lastFailedRequests} failed (last sync)`} />
         <Stat label="API latency (avg)" value={d.cloudflare.avgLatencyMs != null ? `${d.cloudflare.avgLatencyMs} ms` : '—'} hint="last sync, incl. retries" />
         <Stat tone={statusTone} label="Last sync" value={d.sync.last?.status ?? '—'} hint={ago(d.sync.last?.startedAt)} />
         <Stat label="Next scheduled sync" value={d.sync.nextAt ? ago(d.sync.nextAt) : '—'} hint={`every ${d.sync.intervalMinutes} min`} />
@@ -50,7 +50,7 @@ export default function HealthPage() {
             <li className="flex items-center gap-2"><Dot ok={d.database.ok} /> PostgreSQL <span className="ml-auto font-mono text-muted-foreground">{d.database.latencyMs} ms</span></li>
             <li className="flex items-center gap-2"><Dot ok={d.redis.ok} /> Redis <span className="ml-auto font-mono text-muted-foreground">{d.redis.latencyMs} ms</span></li>
             <li className="flex items-center gap-2"><Dot ok={d.worker.enabled ? d.worker.alive : null} /> Background worker <span className="ml-auto font-mono text-muted-foreground">{d.worker.enabled ? (d.worker.alive ? `heartbeat ${ago(d.worker.lastHeartbeat)}` : 'no heartbeat') : 'disabled in this process'}</span></li>
-            <li className="flex items-center gap-2"><Dot ok={d.cloudflare.configured ? d.cloudflare.token === 'valid' : null} /> Cloudflare Radar <span className="ml-auto font-mono text-muted-foreground" title={d.cloudflare.tokenDetail ?? undefined}>{d.cloudflare.configured ? `token ${d.cloudflare.token} · checked ${ago(d.cloudflare.tokenCheckedAt)}` : 'no token · demo fixtures'}</span></li>
+            <li className="flex items-center gap-2"><Dot ok={d.cloudflare.configured ? d.cloudflare.token === 'valid' : null} /> Cloudflare Radar <span className="ml-auto font-mono text-muted-foreground" title={d.cloudflare.tokenDetail ?? undefined}>{d.cloudflare.configured ? `token ${d.cloudflare.token} · checked ${ago(d.cloudflare.tokenCheckedAt)}` : 'no token configured'}</span></li>
           </ul>
           {(d.database.error || d.redis.error) && <p className="mt-2 text-[11px] text-threat">{d.database.error ?? d.redis.error}</p>}
         </Panel>

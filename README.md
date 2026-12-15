@@ -56,14 +56,13 @@ cd frontend; npm install; npm run dev
 
 Open http://localhost:5173. The API docs are at http://localhost:4000/api/docs.
 
-The app shows Cloudflare data only when the token works. The token is checked with one Radar call at startup and
-before every sync. If it is missing, rejected by Cloudflare, or Radar is unreachable, the app runs in **demo mode**:
-every page shows a "DEMO" banner with the reason, and the data comes from synthetic fixtures in
-`backend/fixtures/demo` (regenerate them with `node fixtures/generate-demo.mjs`). When the token works again, the
-next sync switches back to live data on its own. Each mode only ever shows its own records (`source = CLOUDFLARE`
-or `source = DEMO`), so demo data is never mixed into live views.
+The app only ever shows Cloudflare Radar data. The token is checked with one Radar call at startup and before every
+sync. If it is missing, rejected by Cloudflare, or Radar is unreachable, nothing new is fetched: every page shows a
+"No new data" banner with the reason, the pages keep showing the data already received from Cloudflare, and
+analytics views that call Radar directly show an error. When the token works again, the next sync resumes on its own.
+The synthetic fixtures in `backend/fixtures/demo` are used only by the backend tests, never by the running app.
 
-Postgres is published on host port **5433**, so it does not clash with a local Postgres on 5432. If port 4000 is
+Postgres is published on host port **5433** (this machine only), so it does not clash with a local Postgres on 5432. If port 4000 is
 taken, start the backend with `PORT=4100` and the frontend with `API_PROXY=http://localhost:4100`.
 
 ## Cloudflare API token
@@ -80,7 +79,7 @@ The token stays on the server. The browser only talks to the ThreatOrbit API.
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://threatorbit:threatorbit@localhost:5433/threatorbit` | Postgres connection |
 | `REDIS_URL` | `redis://localhost:6379` | Cache, queue, pub/sub |
-| `CLOUDFLARE_API_TOKEN` | empty (demo mode) | Radar API token |
+| `CLOUDFLARE_API_TOKEN` | empty (no data until set) | Radar API token |
 | `ADMIN_TOKEN` | empty | Needed for every change (alert rules, marking alerts read, manual sync). Enter it in the app's Settings page. If empty, changes are allowed in development and refused when `NODE_ENV=production` |
 | `RETENTION_DAYS` | `30` | Snapshots and sync logs older than this are deleted after each sync; only the newest copy of each time series is kept |
 | `SYNC_INTERVAL_MINUTES` | `5` | Worker schedule. A snapshot is stored only when Radar's data changed since the last one |
@@ -106,8 +105,29 @@ The token stays on the server. The browser only talks to the ThreatOrbit API.
 docker compose --profile app up -d --build
 ```
 
-The UI is served at http://localhost:8080. nginx proxies `/api` and `/socket.io` to the backend. The backend runs
-`prisma migrate deploy` and seeds reference data on startup.
+The UI is served at http://localhost:8080. nginx proxies `/api` and `/socket.io` to the backend and adds the page's
+security headers (`frontend/security-headers.conf`). The backend runs `prisma migrate deploy` and seeds reference
+data on startup. Postgres, Redis and the backend listen on this machine only.
+
+### On a server, with HTTPS
+
+1. Copy `.env.example` to `.env` (next to `docker-compose.yml`) and fill it in: data store passwords, your domain as
+   `DOMAIN` and `CORS_ORIGIN=https://<domain>`, `TRUST_PROXY=2` and `FRONTEND_BIND=127.0.0.1`. If you set
+   `REDIS_PASSWORD`, backend/.env needs no change: compose builds the container's `REDIS_URL` itself.
+2. In `backend/.env`, set the Cloudflare token and a long random `ADMIN_TOKEN` (`openssl rand -hex 32`).
+3. Point the domain's DNS at the server, open ports 80 and 443, and run:
+
+```powershell
+docker compose --profile https up -d --build
+```
+
+Caddy gets and renews a Let's Encrypt certificate on its own and redirects HTTP to HTTPS. Only ports 80 and 443 are
+public. `POSTGRES_PASSWORD` only applies when the data volume is first created; to change it on an existing volume,
+run `ALTER USER threatorbit PASSWORD '...'` in Postgres first.
+
+Analytics queries that miss the cache call Cloudflare live, so they are capped: 120 requests a minute per visitor, and
+120 new Cloudflare calls a minute for all visitors together. Past that, the API answers 503 "try again in a minute"
+instead of using up the token's Cloudflare quota, which the background sync also needs.
 
 ## Deploying on free or cheap tiers
 

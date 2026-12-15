@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Color, Fog, Group, PerspectiveCamera, Scene, Vector3 } from "three";
 import ThreeGlobe from "three-globe";
-import { Canvas, extend, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, extend, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import countries from "@/data/globe.json";
 
@@ -85,6 +85,8 @@ interface WorldProps {
   enableZoom?: boolean;
   onHover?: (h: GlobeHover | null) => void;
   onSelect?: (code: string) => void;
+  /** Called once, on the first frame where the hex countries exist (building them blocks for ~1-2s). */
+  onReady?: () => void;
 }
 
 type Ring = number[][];
@@ -118,8 +120,21 @@ const angularDistance = (a: { lat: number; lng: number }, b: { lat: number; lng:
   return Math.acos(Math.min(1, Math.max(-1, c))) / r;
 };
 
-export function Globe({ globeConfig, data, markers = [], highlight, paused, speed = 1, onHover, onSelect }: WorldProps) {
+export function Globe({ globeConfig, data, markers = [], highlight, paused, speed = 1, onHover, onSelect, onReady }: WorldProps) {
   const globeRef = useRef<ThreeGlobe | null>(null);
+  const readyRef = useRef(false);
+  // three-globe tags each object it creates; the first hex polygon means the countries are drawn.
+  useFrame(() => {
+    if (readyRef.current || !globeRef.current) return;
+    let found = false;
+    globeRef.current.traverse((o) => {
+      if ((o as { __globeObjType?: string }).__globeObjType === "hexPolygon") found = true;
+    });
+    if (found) {
+      readyRef.current = true;
+      onReady?.();
+    }
+  });
   const groupRef = useRef<Group>(null);
   const [isInitialized, setIsInitialized] = useState(false);
 

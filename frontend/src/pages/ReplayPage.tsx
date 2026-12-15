@@ -1,12 +1,11 @@
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTimeline } from '@/api/hooks';
-import { DemoBadge } from '@/components/shared/Badges';
 import { VizLegend } from '@/components/shared/Legend';
 import { Panel } from '@/components/shared/Panel';
 import { RankList } from '@/components/shared/RankList';
 import { Segmented } from '@/components/shared/Segmented';
-import { DataNote, EmptyState, ErrorState, LoadingBlock } from '@/components/shared/States';
+import { DataNote, EmptyState, ErrorState, VizLoader } from '@/components/shared/States';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import type { Link } from '@/features/viz';
@@ -76,7 +75,6 @@ export default function ReplayPage() {
           To <span className="text-muted-foreground/70">(empty = now)</span>
           <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} className="h-7 rounded-md border bg-background/40 px-2 font-mono text-[11px] text-foreground [color-scheme:dark]" />
         </label>
-        {current?.source === 'DEMO' && <DemoBadge />}
       </div>
 
       <Panel
@@ -114,13 +112,13 @@ export default function ReplayPage() {
         <div className="grid lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="relative aspect-[2/1] min-h-[320px] bg-background">
             {q.isPending ? (
-              <LoadingBlock className="h-full rounded-none" />
+              <VizLoader label="Loading snapshots…" />
             ) : q.isError ? (
               <ErrorState error={q.error} onRetry={() => q.refetch()} />
             ) : !frames.length ? (
               <EmptyState className="h-full" title="No snapshots stored in this range">Snapshots are recorded by the sync worker whenever upstream data changes.</EmptyState>
             ) : (
-              <Suspense fallback={<LoadingBlock className="h-full rounded-none" />}>
+              <Suspense fallback={<VizLoader label={view === 'globe' ? 'Loading globe…' : 'Loading map…'} />}>
                 {view === 'globe' ? (
                   <ThreatGlobe links={links} selected={country} onSelect={setCountry} speed={Number(speed)} autoRotate={false} />
                 ) : (

@@ -17,9 +17,10 @@ export const dateTime = (iso: string | Date | null | undefined) =>
 
 export const shortTick = (iso: string, range: string) => {
   const d = new Date(iso);
-  return range === '1d'
-    ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (range === '1d') return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  // 7d data is hourly, so several ticks land on one day: the hour keeps their labels apart.
+  if (range === '7d') return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric' });
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
 export const layerLabel = (l: string) => (l === 'L3' ? 'Layer 3/4' : l === 'L7' ? 'Layer 7' : 'All layers');
@@ -28,8 +29,8 @@ export const layerLabel = (l: string) => (l === 'L3' ? 'Layer 3/4' : l === 'L7' 
 export const prettyKey = (k: string) =>
   /^[A-Z0-9_]+$/.test(k) && k.includes('_') ? k.replace(/^_/, '').replace(/_/g, ' ').toLowerCase() : k;
 
-/** Why the app is on demo fixtures, for banners and the health page. */
-export const DEMO_REASON: Record<string, string> = {
+/** Why no new Cloudflare data is arriving, for the banner and the health page. */
+export const TOKEN_PROBLEM: Record<string, string> = {
   missing: 'no Cloudflare API token is configured',
   rejected: 'Cloudflare rejected the API token (it needs Account › Radar › Read)',
   unreachable: 'the Cloudflare Radar API is unreachable right now',

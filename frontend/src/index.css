@@ -121,9 +121,39 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* One slow highlight sweeping the viewport: background-attachment:fixed keeps every skeleton on the
+   page in step. Hidden for the first 150ms so quick loads never flash a skeleton. */
+@utility skeleton {
+  background: linear-gradient(90deg, var(--muted) 40%, oklch(0.27 0.018 255) 50%, var(--muted) 60%) 0 0 / 200vw 100%
+    fixed;
+  animation:
+    skeleton-in 300ms ease-out 150ms both,
+    skeleton-sweep 2.4s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    background: var(--muted);
+  }
+}
+
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position-x: 200vw;
+  }
+  to {
+    background-position-x: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    /* Without this, looping animations (pulse, spin, shimmer) repeat every 0.01ms and strobe. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

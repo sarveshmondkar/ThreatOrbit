@@ -12,7 +12,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(status).json({
     success: false,
     error: {
-      message: status >= 500 ? 'Internal server error' : err.message,
+      // Our own HttpErrors are written for users (e.g. "try again in a minute"); anything else stays hidden.
+      message: err instanceof HttpError ? err.message : 'Internal server error',
       ...(err instanceof HttpError && err.details ? { details: err.details } : {}),
     },
   });

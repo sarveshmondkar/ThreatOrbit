@@ -29,8 +29,8 @@ backend/src
 │   ├── client.ts                 Axios transport: bearer auth, timeout, retry/backoff, Retry-After, stats
 │   ├── schemas.ts                Response schemas (tolerant of extra fields)
 │   ├── radar.ts                  Typed Radar operations; L7 pinned to mitigationProduct=DDOS
-│   ├── demo.ts                   Fixture transport (same interface) for demo mode
-│   └── source.ts                 Token check: live data when the token works, demo fixtures otherwise
+│   ├── demo.ts                   Fixture transport (same interface), used only by tests
+│   └── source.ts                 Token check: syncs fetch only while the token works
 ├── jobs/                         sync pipeline, normalization, seeding, run-once script
 ├── workers/sync.worker.ts        BullMQ queue, job scheduler, worker, heartbeat, manual trigger
 ├── modules/<feature>/            routes (controller handlers) + services per feature

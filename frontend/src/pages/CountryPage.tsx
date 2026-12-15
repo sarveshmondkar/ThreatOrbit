@@ -4,13 +4,13 @@ import { useCountryIntel, useOverview } from '@/api/hooks';
 import { ActivityChart } from '@/components/charts/ActivityChart';
 import { DistributionBars } from '@/components/charts/DistributionBars';
 import { C } from '@/components/charts/theme';
-import { DemoBadge, LayerBadge } from '@/components/shared/Badges';
+import { LayerBadge } from '@/components/shared/Badges';
 import { CountryName } from '@/components/shared/CountryName';
 import { CountrySearch } from '@/components/shared/CountrySearch';
 import { CsvButton } from '@/components/shared/CsvButton';
 import { Panel, Stat } from '@/components/shared/Panel';
 import { RankList } from '@/components/shared/RankList';
-import { DataNote, EmptyState, ErrorState, LoadingBlock } from '@/components/shared/States';
+import { DataNote, EmptyState, ErrorState, PageSkeleton, VizLoader } from '@/components/shared/States';
 import type { Link } from '@/features/viz';
 import { useCountryLookup } from '@/hooks/useCountryLookup';
 import { useFilters } from '@/stores/filters';
@@ -88,10 +88,9 @@ export default function CountryPage() {
   }, [intel.data, get]);
 
   if (!cc) return <CountryPicker />;
-  if (intel.isPending) return <div className="p-4"><LoadingBlock className="h-96" /></div>;
+  if (intel.isPending) return <PageSkeleton />;
   if (intel.isError) return <div className="p-4"><ErrorState error={intel.error} onRetry={() => intel.refetch()} /></div>;
   const d = intel.data;
-  const isDemo = d.anomalies.some((a) => a.source === 'DEMO');
 
   return (
     <div className="space-y-3 p-3 lg:p-4">
@@ -102,7 +101,6 @@ export default function CountryPage() {
             {d.country.code} · {d.country.region ?? 'region n/a'} · approx. center {d.country.lat?.toFixed(2)}, {d.country.lng?.toFixed(2)} · range {range}
           </p>
         </div>
-        {isDemo && <DemoBadge />}
         <CountrySearch className="ml-auto w-56" onSelect={(c) => navigate(`/countries/${c}`)} />
       </div>
 
@@ -147,8 +145,8 @@ export default function CountryPage() {
       </div>
 
       <Panel title="Related geographical connections" subtitle="Top pairs involving this country (range above)" bodyClassName="p-0">
-        <div className="aspect-[2.4/1] w-full">
-          <Suspense fallback={<LoadingBlock className="h-full" />}>
+        <div className="relative aspect-[2.4/1] w-full">
+          <Suspense fallback={<VizLoader label="Loading map…" />}>
             {links.length ? <ThreatMap links={links} selected={cc} onSelect={(c) => navigate(`/countries/${c}`)} /> : <EmptyState title="No geolocated pairs" className="h-full" />}
           </Suspense>
         </div>

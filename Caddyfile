@@ -1,0 +1,8 @@
+# HTTPS front door: Caddy gets and renews a Let's Encrypt certificate for $DOMAIN on its own
+# (DOMAIN=localhost uses a local self-signed certificate instead).
+{$DOMAIN} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header -Server
+	reverse_proxy frontend:80
+}

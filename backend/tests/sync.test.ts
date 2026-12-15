@@ -4,8 +4,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 // then removes every row it created (the dev database is shared with a running app).
 const realStart = new Date();
 
+// The app itself never picks the fixtures; the test forces them so it needs no network or token.
+vi.mock('../src/integrations/cloudflare/source.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  checkSource: async () => ({
+    state: { source: 'DEMO', token: 'valid', detail: null, checkedAt: null },
+    changed: false,
+  }),
+}));
+
 beforeAll(() => {
-  process.env.CLOUDFLARE_API_TOKEN = ''; // demo source, no network; dotenv does not override it
   // Fixed clock so both runs see the same demo variant and the same hourly series.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T10:07:00Z') });
 });

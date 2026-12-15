@@ -17,7 +17,7 @@ async function check(method: string, env: { ADMIN_TOKEN: string; NODE_ENV: strin
 }
 
 describe('requireAdminForWrites', () => {
-  const withToken = { ADMIN_TOKEN: 'secret-admin', NODE_ENV: 'production' };
+  const withToken = { ADMIN_TOKEN: 'secret-admin-token-0123456789abcdef', NODE_ENV: 'production' };
 
   it('lets reads through without a token', async () => {
     expect(await check('GET', withToken)).toBeUndefined();
@@ -29,11 +29,28 @@ describe('requireAdminForWrites', () => {
   });
 
   it('accepts writes with the right token', async () => {
-    expect(await check('PATCH', withToken, 'Bearer secret-admin')).toBeUndefined();
+    expect(await check('PATCH', withToken, 'Bearer secret-admin-token-0123456789abcdef')).toBeUndefined();
   });
 
   it('refuses all writes in production when no token is set, allows them in development', async () => {
     expect((await check('POST', { ADMIN_TOKEN: '', NODE_ENV: 'production' }))?.status).toBe(403);
     expect(await check('POST', { ADMIN_TOKEN: '', NODE_ENV: 'development' })).toBeUndefined();
+  });
+});
+
+describe('ADMIN_TOKEN length', () => {
+  it('refuses a short token in production and allows it in development', async () => {
+    const { envSchema } = await import('../src/config/env.js');
+    const base = { DATABASE_URL: 'postgresql://x' };
+    expect(envSchema.safeParse({ ...base, NODE_ENV: 'production', ADMIN_TOKEN: 'admin' }).success).toBe(
+      false,
+    );
+    expect(
+      envSchema.safeParse({ ...base, NODE_ENV: 'production', ADMIN_TOKEN: 'a'.repeat(32) }).success,
+    ).toBe(true);
+    expect(envSchema.safeParse({ ...base, NODE_ENV: 'production', ADMIN_TOKEN: '' }).success).toBe(true);
+    expect(envSchema.safeParse({ ...base, NODE_ENV: 'development', ADMIN_TOKEN: 'admin' }).success).toBe(
+      true,
+    );
   });
 });

@@ -1,13 +1,17 @@
 # Local data stores. `docker compose up -d` then run backend/frontend with npm (see README).
-# `docker compose --profile app up -d --build` runs the whole stack in containers.
+# `docker compose --profile app up -d --build` runs the whole stack in containers;
+# `--profile https` runs the same stack with Caddy (automatic HTTPS) in front of it.
+# Settings come from a `.env` file next to this one (see .env.example); the defaults suit local development only.
 services:
   postgres:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: threatorbit
-      POSTGRES_PASSWORD: threatorbit
+      # Only applied when the data volume is first created; see README to change it later.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-threatorbit}
       POSTGRES_DB: threatorbit
-    ports: ['5433:5432']
+    # This machine only: never reachable from the network.
+    ports: ['127.0.0.1:5433:5432']
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U threatorbit']
@@ -16,23 +20,28 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ['redis-server', '--appendonly', 'yes']
-    ports: ['6379:6379']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # An empty password leaves auth off, which only suits local development.
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    ports: ['127.0.0.1:6379:6379']
     volumes: [redisdata:/data]
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
       interval: 5s
       retries: 10
 
   backend:
-    profiles: [app]
+    profiles: [app, https]
     build: ./backend
     env_file: ./backend/.env
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://threatorbit:threatorbit@postgres:5432/threatorbit?schema=public
-      REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: http://localhost:8080
+      DATABASE_URL: postgresql://threatorbit:${POSTGRES_PASSWORD:-threatorbit}@postgres:5432/threatorbit?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      # Proxies in front of the backend: 1 = nginx only, 2 = Caddy + nginx (the https profile).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -41,11 +50,25 @@ services:
     ports: ['127.0.0.1:${BACKEND_PORT:-4000}:4000']
 
   frontend:
-    profiles: [app]
+    profiles: [app, https]
     build: ./frontend
     depends_on: [backend]
-    ports: ['8080:80']
+    # Plain HTTP. Set FRONTEND_BIND=127.0.0.1 on a server so only Caddy (HTTPS) is public.
+    ports: ['${FRONTEND_BIND:-0.0.0.0}:8080:80']
+
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    depends_on: [frontend]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    # Keep 80/443 on a server (Let's Encrypt needs them); override only to test on a machine where they're taken.
+    ports: ['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
 
 volumes:
   pgdata:
   redisdata:
+  caddydata:

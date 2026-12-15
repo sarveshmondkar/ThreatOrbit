@@ -20,7 +20,7 @@ import { snapshotsRouter } from './modules/snapshots/snapshots.routes.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN.split(',') }));
   app.use(express.json({ limit: '100kb' }));
@@ -40,6 +40,14 @@ export function createApp() {
     rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false }),
   );
   app.use('/api', requireAdminForWrites);
+  // Routes that can trigger live Cloudflare calls get a tighter per-IP limit (see also the upstream budget).
+  const radarLimit = rateLimit({
+    windowMs: 60_000,
+    limit: 120,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+  });
+  app.use(['/api/analytics', '/api/countries/:code/intelligence'], radarLimit);
 
   // Swagger UI needs inline scripts/styles, so relax CSP for the docs path only.
   app.use('/api/docs', helmet({ contentSecurityPolicy: false }), swaggerUi.serve, swaggerUi.setup(openapi));

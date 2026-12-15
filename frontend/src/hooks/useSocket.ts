@@ -26,13 +26,13 @@ export function useLiveUpdates() {
     socket.on('disconnect', () => setStatus('disconnected'));
     socket.io.on('reconnect_attempt', () => setStatus('connecting'));
 
-    socket.on('sync:completed', (p: { changed: boolean; sourceChanged?: boolean; source?: string }) => {
+    socket.on('sync:completed', (p: { changed: boolean; sourceChanged?: boolean; status?: string }) => {
       touch();
       qc.invalidateQueries({ queryKey: ['health'] });
-      // Switching between live and demo data changes every view, analytics included.
+      // The token started or stopped working: the banner, health and analytics all change.
       if (p.sourceChanged) {
         qc.invalidateQueries();
-        toast(p.source === 'DEMO' ? 'Cloudflare data unavailable: showing demo data' : 'Cloudflare token works: showing live data');
+        toast(p.status === 'FAILED' ? 'Cloudflare token stopped working: no new data' : 'Cloudflare token works again: data is updating');
       } else if (p.changed) {
         for (const k of ['overview', 'connections', 'timeline', 'anomalies', 'series-keys', 'anomaly-series']) {
           qc.invalidateQueries({ queryKey: [k] });

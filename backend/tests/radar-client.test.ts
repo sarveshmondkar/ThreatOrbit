@@ -103,4 +103,11 @@ describe('RadarClient', () => {
     expect(calls[1][1].mitigationProduct).toBeUndefined();
     expect(calls[2][1]).toMatchObject({ direction: 'TARGET' });
   });
+
+  it('puts MIN0_MAX series on a 0-100 scale whether Radar sends 0-1 or 0-100', async () => {
+    const { toPercentScale } = await import('../src/integrations/cloudflare/radar.js');
+    expect(toPercentScale([0, 0.25, 0.814695, 1])).toEqual([0, 25, 81.4695, 100]);
+    expect(toPercentScale([20.9, 100])).toEqual([20.9, 100]);
+    expect(toPercentScale([])).toEqual([]);
+  });
 });

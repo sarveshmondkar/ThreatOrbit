@@ -4,13 +4,13 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useMeta } from '@/api/hooks';
 import { CountrySearch } from '@/components/shared/CountrySearch';
 import { Segmented } from '@/components/shared/Segmented';
-import { LoadingBlock } from '@/components/shared/States';
+import { PageSkeleton } from '@/components/shared/States';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { useLiveUpdates } from '@/hooks/useSocket';
 import { cn } from '@/lib/utils';
 import { RANGES, useFilters } from '@/stores/filters';
 import type { LayerFilter } from '@/types/api';
-import { DEMO_REASON } from '@/utils/format';
+import { TOKEN_PROBLEM } from '@/utils/format';
 import { NAV } from './nav';
 import { NotificationCenter } from './NotificationCenter';
 import { SyncIndicator } from './SyncIndicator';
@@ -24,6 +24,7 @@ const LAYERS: { value: LayerFilter; label: string }[] = [
 export function AppLayout() {
   const { status } = useLiveUpdates();
   const meta = useMeta();
+  const tokenProblem = meta.data ? TOKEN_PROBLEM[meta.data.token] : undefined;
   const { layer, setLayer, range, setRange, setCountry } = useFilters();
   const fs = useFullscreen();
   const navigate = useNavigate();
@@ -75,11 +76,7 @@ export function AppLayout() {
           </ul>
         </nav>
         <div className="border-t p-3 text-[10px] leading-relaxed text-muted-foreground">
-          {meta.data?.mode === 'DEMO' ? (
-            <span className="text-l7">Demo mode · synthetic fixtures</span>
-          ) : (
-            <span>Live · Cloudflare Radar</span>
-          )}
+          <span className={tokenProblem ? 'text-l7' : undefined}>{tokenProblem ? 'No new data' : 'Live'} · Cloudflare Radar</span>
           <br />
           <a href={meta.data?.attribution.source ?? 'https://radar.cloudflare.com/'} target="_blank" rel="noreferrer" className="hover:text-foreground">
             Data © Cloudflare Radar
@@ -93,10 +90,10 @@ export function AppLayout() {
       {menuOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} aria-hidden />}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {meta.data?.mode === 'DEMO' && (
+        {tokenProblem && (
           <div role="status" className="border-b border-l7/30 bg-l7/10 px-4 py-1.5 text-center text-[11px] text-l7">
-            DEMO MODE — {DEMO_REASON[meta.data.token] ?? 'Cloudflare data is unavailable'}. All figures come from bundled
-            synthetic fixtures and are not real-world threat intelligence. Live data returns automatically once the token works.
+            No new data: {tokenProblem}. Showing only data already received from Cloudflare; updates resume automatically
+            once the token works.
           </div>
         )}
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
@@ -123,7 +120,7 @@ export function AppLayout() {
           </div>
         </header>
         <main id="main" className="bg-grid min-h-0 flex-1 overflow-y-auto">
-          <Suspense fallback={<div className="p-4"><LoadingBlock className="h-96" /></div>}>
+          <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>
         </main>

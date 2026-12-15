@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAnomalies, useAnomalyConfig, useAnomalySeries, useSeriesKeys } from '@/api/hooks';
 import { AnomalyChart } from '@/components/charts/AnomalyChart';
-import { DemoBadge, LayerBadge } from '@/components/shared/Badges';
+import { LayerBadge } from '@/components/shared/Badges';
 import { CountryName } from '@/components/shared/CountryName';
 import { CsvButton } from '@/components/shared/CsvButton';
 import { Panel } from '@/components/shared/Panel';
@@ -47,7 +47,6 @@ export default function AnomaliesPage() {
       <Panel
         title="Rolling z-score explorer"
         subtitle="Each point is compared with the mean and standard deviation of the preceding window (the point itself excluded)."
-        actions={series.data?.source === 'DEMO' ? <DemoBadge /> : null}
       >
         <div className="mb-3 flex flex-wrap items-center gap-4 text-[11px] whitespace-nowrap text-muted-foreground">
           <Select items={items} value={key} onValueChange={(v) => setKey(v as string)}>
@@ -125,7 +124,7 @@ export default function AnomaliesPage() {
                         <td className="px-3 py-1.5 text-right font-mono">{num(a.value)}</td>
                         <td className="px-3 py-1.5 text-right font-mono text-muted-foreground">{num(a.baselineMean)} ± {num(a.baselineStd)}</td>
                         <td className="px-3 py-1.5 text-right font-mono text-threat">{a.zScore.toFixed(2)}</td>
-                        <td className="px-3 py-1.5 font-mono text-muted-foreground">{dateTime(a.detectedAt)}{a.source === 'DEMO' ? ' · demo' : ''}</td>
+                        <td className="px-3 py-1.5 font-mono text-muted-foreground">{dateTime(a.detectedAt)}</td>
                       </tr>
                     ))}
                   </tbody>

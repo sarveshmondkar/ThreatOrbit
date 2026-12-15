@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { World, type GlobeConfig, type GlobeHover, type GlobeMarker, type Position } from '@/components/ui/globe';
 import { CountryTooltip } from '@/components/shared/LinkTooltip';
+import { VizLoader } from '@/components/shared/States';
 import { countryActivity, hasCoords, LAYER_HEX, relativeStrength, TARGET_HEX, type Link } from '@/features/viz';
 
 const CONFIG: GlobeConfig = {
@@ -44,6 +45,7 @@ export default function ThreatGlobe({
   autoRotate?: boolean;
 }) {
   const [hover, setHover] = useState<GlobeHover | null>(null);
+  const [ready, setReady] = useState(false);
 
   const arcs = useMemo<Position[]>(() => {
     const strength = relativeStrength(links);
@@ -92,7 +94,9 @@ export default function ThreatGlobe({
         speed={speed}
         onHover={setHover}
         onSelect={onSelect}
+        onReady={() => setReady(true)}
       />
+      {!ready && <VizLoader label="Drawing countries…" />}
       {hover && (
         <CountryTooltip code={hover.kind === 'marker' ? hover.marker.code : hover.code} links={links} x={hover.x} y={hover.y} />
       )}

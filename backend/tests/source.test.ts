@@ -38,13 +38,13 @@ describe('checkSource', () => {
     expect(await currentSource()).toBe('CLOUDFLARE');
   });
 
-  it('falls back to demo when Cloudflare rejects the token, and back again when it works', async () => {
+  it('never switches to demo data when Cloudflare rejects the token, and reports when it works again', async () => {
     const { checkSource, currentSource } = await import('../src/integrations/cloudflare/source.js');
     reply = 403;
     const bad = await checkSource();
-    expect(bad.state).toMatchObject({ source: 'DEMO', token: 'rejected' });
+    expect(bad.state).toMatchObject({ source: 'CLOUDFLARE', token: 'rejected' });
     expect(bad.changed).toBe(true);
-    expect(await currentSource()).toBe('DEMO');
+    expect(await currentSource()).toBe('CLOUDFLARE');
 
     reply = 200;
     const good = await checkSource();
@@ -52,10 +52,10 @@ describe('checkSource', () => {
     expect(await currentSource()).toBe('CLOUDFLARE');
   });
 
-  it('falls back to demo when Radar is unreachable', async () => {
+  it('stays on Cloudflare data when Radar is unreachable', async () => {
     const { checkSource } = await import('../src/integrations/cloudflare/source.js');
     reply = 503;
     const { state } = await checkSource();
-    expect(state).toMatchObject({ source: 'DEMO', token: 'unreachable' });
+    expect(state).toMatchObject({ source: 'CLOUDFLARE', token: 'unreachable' });
   });
 });

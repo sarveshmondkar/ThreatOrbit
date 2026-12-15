@@ -9,7 +9,7 @@ import { CsvButton } from '@/components/shared/CsvButton';
 import { Panel, Stat } from '@/components/shared/Panel';
 import { RankList } from '@/components/shared/RankList';
 import { Segmented } from '@/components/shared/Segmented';
-import { DataNote, LoadingBlock, QueryView } from '@/components/shared/States';
+import { DataNote, LoadingBlock, QueryView, VizLoader } from '@/components/shared/States';
 import { LAYER_HEX, TARGET_HEX } from '@/features/viz';
 import { useCountryLookup } from '@/hooks/useCountryLookup';
 import { useFilters } from '@/stores/filters';
@@ -23,9 +23,10 @@ function ComparisonStat({ layer, range }: { layer: Layer; range: string }) {
   const change = q.data?.changePct;
   return (
     <Stat
+      loading={q.isPending}
       tone={change == null ? 'default' : change > 0 ? 'threat' : 'ok'}
       label={`${layerLabel(layer)} · last ${q.data?.period ?? range} vs previous ${q.data?.period ?? range}`}
-      value={q.isPending ? '…' : q.isError ? 'n/a' : change == null ? '—' : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`}
+      value={q.isError ? 'n/a' : change == null ? '—' : `${change > 0 ? '+' : ''}${change.toFixed(1)}%`}
       hint={q.isError ? (q.error as Error).message : q.data ? `mean relative activity ${num(q.data.previousMean)} → ${num(q.data.currentMean)}` : ''}
     />
   );
@@ -84,7 +85,7 @@ export default function AnalyticsPage() {
           />
         }
       >
-        {l3.isPending || l7.isPending ? <LoadingBlock /> : <ActivityChart series={trend} range={range} height={260} area={false} />}
+        {l3.isPending || l7.isPending ? <LoadingBlock className="h-[260px]" /> : <ActivityChart series={trend} range={range} height={260} area={false} />}
       </Panel>
 
       <div className="grid gap-3 xl:grid-cols-2">
@@ -98,7 +99,7 @@ export default function AnalyticsPage() {
             </>
           }
         >
-          <QueryView query={dist} isEmpty={(d) => d.items.length === 0}>
+          <QueryView query={dist} isEmpty={(d) => d.items.length === 0} loading={<LoadingBlock rows={6} />}>
             {(d) => <DistributionBars items={d.items} color={layer === 'L3' ? C.l3 : C.l7} />}
           </QueryView>
           {layer === 'L7' && dimension === 'MITIGATION_PRODUCT' && (
@@ -107,7 +108,7 @@ export default function AnalyticsPage() {
           {layer === 'L3' && dimension === 'DURATION' && <DataNote>Attack duration buckets as classified by Cloudflare.</DataNote>}
         </Panel>
         <Panel title={`${prettyKey(dimension)} over time`} subtitle="Groups at each timestamp share one denominator">
-          <QueryView query={distSeries} isEmpty={(d) => d.points.length === 0}>
+          <QueryView query={distSeries} isEmpty={(d) => d.points.length === 0} loading={<LoadingBlock className="h-[240px]" />}>
             {(d) => <StackedShares data={d} range={range} />}
           </QueryView>
         </Panel>
@@ -125,8 +126,8 @@ export default function AnalyticsPage() {
           </QueryView>
         </Panel>
         <Panel title="Geographical distribution of targets" subtitle="Density ∝ share among the top 20 targets" bodyClassName="p-0">
-          <div className="aspect-[2/1] w-full">
-            <Suspense fallback={<LoadingBlock className="h-full" />}>
+          <div className="relative aspect-[2/1] w-full">
+            <Suspense fallback={<VizLoader label="Loading map…" />}>
               <WorldMap markers={geo} heat paused />
             </Suspense>
           </div>

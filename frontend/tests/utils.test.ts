@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { countryActivity, linksForCountry, relativeStrength, type Link } from '../src/features/viz';
 import { toCsv } from '../src/utils/csv';
-import { pct, prettyKey } from '../src/utils/format';
+import { pct, prettyKey, shortTick } from '../src/utils/format';
 
 const at = (code: string, lat = 1, lng = 1) => ({ code, lat, lng });
 const links: Link[] = [
@@ -51,5 +51,8 @@ describe('format', () => {
   it('prettifies Radar bucket keys', () => {
     expect(prettyKey('_10_MINS_TO_20_MINS')).toBe('10 mins to 20 mins');
     expect(prettyKey('TCP')).toBe('TCP');
+  });
+  it('gives two hourly ticks on the same day different 7d labels', () => {
+    expect(shortTick('2026-12-08T03:00:00Z', '7d')).not.toBe(shortTick('2026-12-08T15:00:00Z', '7d'));
   });
 });

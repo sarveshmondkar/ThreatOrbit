@@ -5,7 +5,7 @@ import { VizLegend } from '@/components/shared/Legend';
 import { Panel } from '@/components/shared/Panel';
 import { Segmented } from '@/components/shared/Segmented';
 import { SelectedCountryCard } from '@/components/shared/SelectedCountryCard';
-import { DataNote, EmptyState, ErrorState, LoadingBlock } from '@/components/shared/States';
+import { DataNote, EmptyState, QueryView, VizLoader } from '@/components/shared/States';
 import { VizControls } from '@/components/shared/VizControls';
 import { Switch } from '@/components/ui/switch';
 import type { Direction } from '@/components/map/ThreatMap';
@@ -49,17 +49,18 @@ export default function MapPage() {
           {direction !== 'all' && !country && <span className="text-l7">Select a country to filter by direction</span>}
         </div>
         <div ref={box} className="relative aspect-[2/1] min-h-[320px] w-full bg-background">
-          {conns.isError ? (
-            <ErrorState error={conns.error} onRetry={() => conns.refetch()} />
-          ) : conns.data && conns.data.length === 0 ? (
-            <EmptyState title="No connections stored yet" className="h-full" />
-          ) : (
-            <Suspense fallback={<LoadingBlock className="h-full rounded-none" />}>
-              {conns.data && (
-                <ThreatMap links={conns.data} selected={country} onSelect={setCountry} direction={direction} heat={heat} paused={viz.paused} speed={viz.speed} />
-              )}
-            </Suspense>
-          )}
+          <QueryView
+            query={conns}
+            isEmpty={(d) => d.length === 0}
+            empty={<EmptyState title="No connections stored yet" className="h-full" />}
+            loading={<VizLoader label="Loading connections…" />}
+          >
+            {(d) => (
+              <Suspense fallback={<VizLoader label="Loading map…" />}>
+                <ThreatMap links={d} selected={country} onSelect={setCountry} direction={direction} heat={heat} paused={viz.paused} speed={viz.speed} />
+              </Suspense>
+            )}
+          </QueryView>
         </div>
         <div className="border-t px-3 py-2">
           <VizLegend />

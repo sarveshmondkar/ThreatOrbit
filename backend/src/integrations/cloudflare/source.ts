@@ -13,11 +13,15 @@ export interface SourceState {
   checkedAt: string | null;
 }
 
-// Tests share the dev Redis; their own key keeps them from flipping a running app to demo.
+// Tests share the dev Redis; their own key keeps them from changing a running app's token status.
 const KEY = env.NODE_ENV === 'test' ? 'threatorbit:test:source' : 'threatorbit:source';
-const MISSING: SourceState = { source: 'DEMO', token: 'missing', detail: null, checkedAt: null };
+const MISSING: SourceState = { source: 'CLOUDFLARE', token: 'missing', detail: null, checkedAt: null };
 
-/** Which data the platform serves right now. Shared through Redis so API and worker processes agree. */
+/**
+ * The platform only ever serves Cloudflare data. A missing or failing token stops new data from arriving;
+ * it never switches to the demo fixtures (those exist only for tests). Shared through Redis so API and
+ * worker processes report the same token status.
+ */
 export async function getSource(): Promise<SourceState> {
   if (!hasToken) return MISSING;
   const raw = await redis.get(KEY).catch(() => null);
@@ -28,7 +32,7 @@ export async function getSource(): Promise<SourceState> {
 
 export const currentSource = async () => (await getSource()).source;
 
-/** Probes the token with one cheap Radar call: live data only when it works, demo fixtures otherwise. */
+/** Probes the token with one cheap Radar call; `changed` means it started or stopped working. */
 export async function checkSource(): Promise<{ state: SourceState; changed: boolean }> {
   const previous = await getSource();
   if (!hasToken) return { state: MISSING, changed: false };
@@ -46,15 +50,15 @@ export async function checkSource(): Promise<{ state: SourceState; changed: bool
     // Cloudflare answered and said no (4xx, or 200 with success=false); 429, 5xx and network errors are outages.
     const rejected = status !== undefined && status < 500 && status !== 429;
     state = {
-      source: 'DEMO',
+      source: 'CLOUDFLARE',
       token: rejected ? 'rejected' : 'unreachable',
       detail: (err as Error).message.slice(0, 300),
       checkedAt: new Date().toISOString(),
     };
   }
   await redis.set(KEY, JSON.stringify(state));
-  const changed = previous.source !== state.source;
-  if (changed || state.source === 'DEMO')
-    logger.warn({ token: state.token, detail: state.detail }, `serving ${state.source} data`);
+  const changed = (previous.token === 'valid') !== (state.token === 'valid');
+  if (state.token !== 'valid')
+    logger.warn({ token: state.token, detail: state.detail }, 'Cloudflare token not working: no new data');
   return { state, changed };
 }

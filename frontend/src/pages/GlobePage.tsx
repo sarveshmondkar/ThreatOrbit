@@ -4,7 +4,7 @@ import { CountrySearch } from '@/components/shared/CountrySearch';
 import { VizLegend } from '@/components/shared/Legend';
 import { Panel } from '@/components/shared/Panel';
 import { SelectedCountryCard } from '@/components/shared/SelectedCountryCard';
-import { DataNote, EmptyState, ErrorState, LoadingBlock } from '@/components/shared/States';
+import { DataNote, EmptyState, QueryView, VizLoader } from '@/components/shared/States';
 import { VizControls } from '@/components/shared/VizControls';
 import { Slider } from '@/components/ui/slider';
 import { useFullscreen } from '@/hooks/useFullscreen';
@@ -29,17 +29,18 @@ export default function GlobePage() {
         bodyClassName="p-0 flex flex-col"
       >
         <div ref={box} className="relative min-h-[420px] flex-1 bg-background">
-          {conns.isError ? (
-            <ErrorState error={conns.error} onRetry={() => conns.refetch()} />
-          ) : conns.data && conns.data.length === 0 ? (
-            <EmptyState title="No connections stored yet" className="h-full" />
-          ) : (
-            <Suspense fallback={<LoadingBlock className="h-full rounded-none" />}>
-              {conns.data && (
-                <ThreatGlobe links={conns.data} selected={country} onSelect={setCountry} paused={viz.paused} speed={viz.speed} autoRotate={viz.autoRotate} />
-              )}
-            </Suspense>
-          )}
+          <QueryView
+            query={conns}
+            isEmpty={(d) => d.length === 0}
+            empty={<EmptyState title="No connections stored yet" className="h-full" />}
+            loading={<VizLoader label="Loading connections…" />}
+          >
+            {(d) => (
+              <Suspense fallback={<VizLoader label="Loading globe…" />}>
+                <ThreatGlobe links={d} selected={country} onSelect={setCountry} paused={viz.paused} speed={viz.speed} autoRotate={viz.autoRotate} />
+              </Suspense>
+            )}
+          </QueryView>
           {fs.active && (
             <div className="absolute top-3 left-3 rounded-md border bg-background/80 p-2 backdrop-blur">
               <VizControls fullscreen={fs} />

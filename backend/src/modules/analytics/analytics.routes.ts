@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { COUNTRY_BY_CODE } from '../../constants/countries.js';
 import { DIMENSIONS } from '../../integrations/cloudflare/radar.js';
 import { asyncHandler, HttpError, ok, parseQuery } from '../../utils/http.js';
 import { countryCode, dateRangeSchema, layerSchema } from '../../utils/schemas.js';
@@ -7,6 +8,8 @@ import * as svc from './analytics.service.js';
 
 export const analyticsRouter = Router();
 
+// Known countries only: every unknown code would otherwise be a fresh, uncached Cloudflare call.
+const location = countryCode.refine((c) => COUNTRY_BY_CODE.has(c), 'Unknown country code').optional();
 const base = z.object({ layer: layerSchema.default('L3'), range: dateRangeSchema });
 const dimQuery = base.extend({ dimension: z.string().toUpperCase() });
 const checkDim = (layer: 'L3' | 'L7', d: string) => {
@@ -19,10 +22,7 @@ analyticsRouter.get('/dimensions', (_req, res) => ok(res, DIMENSIONS));
 analyticsRouter.get(
   '/timeseries',
   asyncHandler(async (req, res) => {
-    const q = parseQuery(
-      base.extend({ location: countryCode.optional(), direction: z.enum(['ORIGIN', 'TARGET']).optional() }),
-      req,
-    );
+    const q = parseQuery(base.extend({ location, direction: z.enum(['ORIGIN', 'TARGET']).optional() }), req);
     ok(res, await svc.getTimeseries(q.layer, q.range, q.location, q.direction));
   }),
 );
@@ -65,7 +65,7 @@ analyticsRouter.get(
     const q = parseQuery(
       base.extend({
         limit: z.coerce.number().int().min(1).max(100).default(25),
-        location: countryCode.optional(),
+        location,
       }),
       req,
     );

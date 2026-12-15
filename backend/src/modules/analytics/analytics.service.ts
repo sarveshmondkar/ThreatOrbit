@@ -6,7 +6,7 @@ import {
 } from '../../integrations/cloudflare/radar.js';
 import { currentSource } from '../../integrations/cloudflare/source.js';
 import { RadarError } from '../../integrations/cloudflare/client.js';
-import { cached } from '../../lib/redis.js';
+import { cached, redis } from '../../lib/redis.js';
 import { HttpError } from '../../utils/http.js';
 import { mean } from '../anomalies/detector.js';
 
@@ -20,10 +20,29 @@ export const intervalFor = (range: string) => {
   return days <= 1 ? '15m' : days <= 14 ? '1h' : days <= 120 ? '1d' : '1w';
 };
 
+/**
+ * Upstream budget shared by every API process: at most this many uncached Radar calls per minute from user
+ * queries, so visitors can't use up the token's Cloudflare quota and stall the sync. Cache hits are free.
+ */
+export const UPSTREAM_PER_MINUTE = 120;
+export const budgetKey = (now = Date.now()) => `threatorbit:radar:budget:${Math.floor(now / 60_000)}`;
+
+async function spendUpstreamBudget() {
+  const key = budgetKey();
+  // Redis down: let the call through (the cache is down too, so nothing else would work either).
+  const used = await redis.incr(key).catch(() => 0);
+  if (used === 1) void redis.expire(key, 120).catch(() => undefined);
+  if (used > UPSTREAM_PER_MINUTE)
+    throw new HttpError(503, 'Too many new analytics queries right now: try again in a minute');
+}
+
 async function radarCall<T>(key: string, fn: (radar: RadarClient) => Promise<T>) {
   const source = await currentSource();
   try {
-    return await cached(`threatorbit:radar:${source}:${key}`, TTL, () => fn(createRadarClient(source)));
+    return await cached(`threatorbit:radar:${source}:${key}`, TTL, async () => {
+      await spendUpstreamBudget();
+      return fn(createRadarClient(source));
+    });
   } catch (err) {
     if (err instanceof RadarError)
       throw new HttpError(502, `Upstream Cloudflare Radar error: ${err.message}`);

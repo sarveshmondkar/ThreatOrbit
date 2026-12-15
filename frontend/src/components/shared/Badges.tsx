@@ -26,10 +26,3 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
   return <span className={cn('inline-flex h-5 items-center rounded px-1.5 font-mono text-[10px]', sevTone[severity])}>{severity}</span>;
 }
 
-export function DemoBadge() {
-  return (
-    <span className="inline-flex h-5 items-center rounded bg-l7/15 px-1.5 font-mono text-[10px] font-medium text-l7" title="Synthetic sample data, not real-world intelligence">
-      DEMO DATA
-    </span>
-  );
-}

@@ -4,12 +4,12 @@ import { useAlerts, useAnomalies, useConnections, useHealth, useOverview, useTim
 import { ActivityChart } from '@/components/charts/ActivityChart';
 import { DistributionBars } from '@/components/charts/DistributionBars';
 import { C } from '@/components/charts/theme';
-import { DemoBadge, LayerBadge, SeverityBadge } from '@/components/shared/Badges';
+import { LayerBadge, SeverityBadge } from '@/components/shared/Badges';
 import { CountryName } from '@/components/shared/CountryName';
 import { VizLegend } from '@/components/shared/Legend';
 import { Panel, Stat } from '@/components/shared/Panel';
 import { RankList } from '@/components/shared/RankList';
-import { DataNote, EmptyState, LoadingBlock, QueryView } from '@/components/shared/States';
+import { DataNote, EmptyState, LoadingBlock, QueryView, VizLoader } from '@/components/shared/States';
 import { useCountryLookup } from '@/hooks/useCountryLookup';
 import { useFilters, useViz } from '@/stores/filters';
 import type { Layer, Snapshot } from '@/types/api';
@@ -35,7 +35,6 @@ export default function OverviewPage() {
 
   const layers = overview.data?.layers ?? {};
   const shown = (Object.keys(layers) as Layer[]).filter((l) => layer === 'ALL' || l === layer);
-  const isDemo = Object.values(layers).some((s) => s?.source === 'DEMO');
   const series = useMemo(
     () =>
       [
@@ -49,7 +48,6 @@ export default function OverviewPage() {
     <div className="space-y-3 p-3 lg:p-4">
       <div className="flex flex-wrap items-baseline gap-2">
         <h1 className="text-base font-semibold">Global DDoS overview</h1>
-        {isDemo && <DemoBadge />}
         <span className="text-[11px] text-muted-foreground">
           {shown.map((l) => `${layerLabel(l)} window ${dateTime(layers[l]?.window.start)} – ${dateTime(layers[l]?.window.end)}`).join(' · ')}
         </span>
@@ -65,21 +63,24 @@ export default function OverviewPage() {
               key={`${l}t`}
               tone={l === 'L3' ? 'l3' : 'l7'}
               label={`${layerLabel(l)} · top target`}
+              loading={overview.isPending}
               value={t ? name(t.code) : '—'}
-              hint={t ? `${pct(t.value)} of ${l} attacks` : overview.isPending ? 'loading' : 'no snapshot yet'}
+              hint={t ? `${pct(t.value)} of ${l} attacks` : 'no snapshot yet'}
             />,
             <Stat
               key={`${l}o`}
               tone={l === 'L3' ? 'l3' : 'l7'}
               label={`${layerLabel(l)} · top observed origin`}
+              loading={overview.isPending}
               value={o ? name(o.code) : '—'}
               hint={o ? `${pct(o.value)} of ${l} attacks` : '—'}
             />,
           ];
         })}
-        <Stat label="Anomalies (24h)" tone={overview.data?.recentAnomalies ? 'threat' : 'default'} value={overview.data?.recentAnomalies ?? '—'} hint="rolling z-score detections" />
+        <Stat label="Anomalies (24h)" loading={overview.isPending} tone={overview.data?.recentAnomalies ? 'threat' : 'default'} value={overview.data?.recentAnomalies ?? '—'} hint="rolling z-score detections" />
         <Stat
           label="Data freshness"
+          loading={overview.isPending}
           tone={overview.data?.freshness.stale ? 'l7' : 'ok'}
           value={overview.data ? (overview.data.freshness.stale ? 'Stale' : 'Fresh') : '—'}
           hint={`checked ${ago(overview.data?.freshness.lastCheckedAt)}`}
@@ -93,12 +94,19 @@ export default function OverviewPage() {
           actions={<Link to="/globe" className="text-[11px] text-primary hover:underline">Open full view</Link>}
           bodyClassName="p-0"
         >
-          <div className="h-[460px]">
-            <Suspense fallback={<LoadingBlock className="h-full rounded-none" />}>
-              {conns.data && (
-                <ThreatGlobe links={conns.data} selected={country} onSelect={setCountry} paused={viz.paused} speed={viz.speed} autoRotate={viz.autoRotate} />
+          <div className="relative h-[460px]">
+            <QueryView
+              query={conns}
+              isEmpty={(d) => d.length === 0}
+              empty={<EmptyState title="No snapshot yet" className="h-full">The first synchronization has not completed.</EmptyState>}
+              loading={<VizLoader label="Loading connections…" />}
+            >
+              {(d) => (
+                <Suspense fallback={<VizLoader label="Loading globe…" />}>
+                  <ThreatGlobe links={d} selected={country} onSelect={setCountry} paused={viz.paused} speed={viz.speed} autoRotate={viz.autoRotate} />
+                </Suspense>
               )}
-            </Suspense>
+            </QueryView>
           </div>
           <div className="border-t px-3 py-2">
             <VizLegend />
@@ -126,16 +134,26 @@ export default function OverviewPage() {
 
       <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
         <Panel title="Attack activity trend" subtitle={`Min-max normalized per layer (0–100), ${range}. Compare shape, not magnitude.`} className="xl:col-span-2">
-          {l3.isPending || l7.isPending ? <LoadingBlock /> : series.length ? <ActivityChart series={series} range={range} /> : <EmptyState title="Series unavailable" />}
+          {l3.isPending || l7.isPending ? <LoadingBlock className="h-[220px]" /> : series.length ? <ActivityChart series={series} range={range} /> : <EmptyState title="Series unavailable" />}
         </Panel>
         <Panel title="Protocol distribution" subtitle="Layer 3/4, share of attacks (latest snapshot)">
-          {layers.L3?.distributions.PROTOCOL ? <DistributionBars items={layers.L3.distributions.PROTOCOL} /> : <EmptyState title="No protocol data" />}
+          {overview.isPending ? (
+            <LoadingBlock rows={4} />
+          ) : layers.L3?.distributions.PROTOCOL ? (
+            <DistributionBars items={layers.L3.distributions.PROTOCOL} />
+          ) : (
+            <EmptyState title="No protocol data" />
+          )}
         </Panel>
         <Panel title="Most targeted countries" subtitle={layer === 'L7' ? 'Layer 7' : 'Layer 3/4'}>
-          <RankList items={(layer === 'L7' ? layers.L7 : layers.L3)?.topTargets ?? []} tone="threat" />
+          {overview.isPending ? <LoadingBlock rows={8} /> : <RankList items={(layer === 'L7' ? layers.L7 : layers.L3)?.topTargets ?? []} tone="threat" />}
         </Panel>
         <Panel title="Top observed origins" subtitle="Where traffic was observed from — not attacker identity">
-          <RankList items={(layer === 'L7' ? layers.L7 : layers.L3)?.topOrigins ?? []} tone={layer === 'L7' ? 'l7' : 'l3'} />
+          {overview.isPending ? (
+            <LoadingBlock rows={8} />
+          ) : (
+            <RankList items={(layer === 'L7' ? layers.L7 : layers.L3)?.topOrigins ?? []} tone={layer === 'L7' ? 'l7' : 'l3'} />
+          )}
         </Panel>
         <Panel title="Detected anomalies" actions={<Link to="/anomalies" className="text-[11px] text-primary hover:underline">All</Link>} bodyClassName="p-0">
           <QueryView query={anomalies} isEmpty={(d) => d.data.length === 0} empty={<EmptyState title="No anomalies detected" />} loading={<LoadingBlock rows={6} className="p-3" />}>

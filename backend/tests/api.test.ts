@@ -27,6 +27,22 @@ describe('API', () => {
     expect(r.body.success).toBe(false);
     expect(r.body.error.details.range).toBeDefined();
     await request(app).get('/api/analytics/distribution?layer=L7&dimension=VECTOR').expect(400);
+    await request(app).get('/api/analytics/timeseries?range=7d&location=ZZ').expect(400);
+  });
+
+  it('refuses new Cloudflare queries once the per-minute budget is spent, without calling Cloudflare', async () => {
+    const { budgetKey, UPSTREAM_PER_MINUTE } = await import('../src/modules/analytics/analytics.service.js');
+    const keys = [budgetKey(), budgetKey(Date.now() + 60_000)]; // also the next minute, in case it rolls over
+    for (const k of keys) await redis.set(k, UPSTREAM_PER_MINUTE, 'EX', 120);
+    await redis.del('threatorbit:radar:CLOUDFLARE:ts:L3:363d:US:TARGET');
+    try {
+      const r = await request(app)
+        .get('/api/analytics/timeseries?range=363d&location=US&direction=TARGET')
+        .expect(503);
+      expect(r.body.error.message).toMatch(/try again/);
+    } finally {
+      await redis.del(...keys);
+    }
   });
 
   it('returns 404 envelope for unknown routes', async () => {
