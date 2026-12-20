@@ -29,20 +29,32 @@ export const budgetKey = (now = Date.now()) => `threatorbit:radar:budget:${Math.
 
 async function spendUpstreamBudget() {
   const key = budgetKey();
-  // Redis down: let the call through (the cache is down too, so nothing else would work either).
-  const used = await redis.incr(key).catch(() => 0);
+  // Redis down means no cache and no budget: refuse instead of sending every request to Cloudflare.
+  const used = await redis.incr(key).catch(() => {
+    throw new HttpError(503, 'Analytics temporarily unavailable: try again in a minute');
+  });
   if (used === 1) void redis.expire(key, 120).catch(() => undefined);
   if (used > UPSTREAM_PER_MINUTE)
     throw new HttpError(503, 'Too many new analytics queries right now: try again in a minute');
 }
 
+// shortcut: shared per API process only; with several API replicas each may fill a key once.
+const inflight = new Map<string, Promise<unknown>>();
+
 async function radarCall<T>(key: string, fn: (radar: RadarClient) => Promise<T>) {
   const source = await currentSource();
+  const cacheKey = `threatorbit:radar:${source}:${key}`;
   try {
-    return await cached(`threatorbit:radar:${source}:${key}`, TTL, async () => {
-      await spendUpstreamBudget();
-      return fn(createRadarClient(source));
-    });
+    // Identical requests that arrive together share one cache fill (one Cloudflare call, one budget unit).
+    let pending = inflight.get(cacheKey) as Promise<T> | undefined;
+    if (!pending) {
+      pending = cached(cacheKey, TTL, async () => {
+        await spendUpstreamBudget();
+        return fn(createRadarClient(source));
+      }).finally(() => inflight.delete(cacheKey));
+      inflight.set(cacheKey, pending);
+    }
+    return await pending;
   } catch (err) {
     if (err instanceof RadarError)
       throw new HttpError(502, `Upstream Cloudflare Radar error: ${err.message}`);

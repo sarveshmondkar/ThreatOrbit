@@ -54,3 +54,25 @@ describe('ADMIN_TOKEN length', () => {
     );
   });
 });
+
+describe('isAdmin (health error details)', () => {
+  const req = (authorization?: string) =>
+    ({ get: (h: string) => (h.toLowerCase() === 'authorization' ? authorization : undefined) }) as never;
+  const load = async (ADMIN_TOKEN: string, NODE_ENV: string) => {
+    vi.resetModules();
+    process.env.ADMIN_TOKEN = ADMIN_TOKEN;
+    process.env.NODE_ENV = NODE_ENV;
+    return (await import('../src/middlewares/admin.js')).isAdmin;
+  };
+  it('needs the token in production and is open in development without one', async () => {
+    const token = 'secret-admin-token-0123456789abcdef';
+    let isAdmin = await load(token, 'production');
+    expect(isAdmin(req())).toBe(false);
+    expect(isAdmin(req('Bearer wrong'))).toBe(false);
+    expect(isAdmin(req(`Bearer ${token}`))).toBe(true);
+    isAdmin = await load('', 'production');
+    expect(isAdmin(req())).toBe(false);
+    isAdmin = await load('', 'development');
+    expect(isAdmin(req())).toBe(true);
+  });
+});

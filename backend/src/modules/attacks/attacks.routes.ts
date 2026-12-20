@@ -43,20 +43,32 @@ attacksRouter.get(
       : (await Promise.all(layersOf(q.layer).map((l) => latestSnapshot(l)))).flatMap((s) =>
           s ? [s.id] : [],
         );
-    const rows = await prisma.attackConnection.findMany({
-      where: {
-        snapshotId: { in: snapshotIds },
-        snapshot: { source: await currentSource() },
-        ...(q.country ? { OR: [{ originCode: q.country }, { targetCode: q.country }] } : {}),
-      },
-      include: {
-        snapshot: { select: { layer: true, source: true, normalization: true } },
-        origin: true,
-        target: true,
-      },
-      orderBy: { value: 'desc' },
-      take: q.limit,
-    });
+    const source = await currentSource();
+    // Each layer's shares are out of its own total, so they can't be ranked against each other:
+    // with both layers, each gets its own half of the limit.
+    const perSnapshot = Math.ceil(q.limit / Math.max(1, snapshotIds.length));
+    const rows = (
+      await Promise.all(
+        snapshotIds.map((snapshotId) =>
+          prisma.attackConnection.findMany({
+            where: {
+              snapshotId,
+              snapshot: { source },
+              ...(q.country ? { OR: [{ originCode: q.country }, { targetCode: q.country }] } : {}),
+            },
+            include: {
+              snapshot: { select: { layer: true, source: true, normalization: true } },
+              origin: true,
+              target: true,
+            },
+            orderBy: { value: 'desc' },
+            take: perSnapshot,
+          }),
+        ),
+      )
+    )
+      .flat()
+      .slice(0, q.limit); // an odd limit rounds each half up
     ok(
       res,
       rows.map((r) => ({

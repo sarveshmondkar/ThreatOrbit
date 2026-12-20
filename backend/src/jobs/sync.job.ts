@@ -1,4 +1,4 @@
-import type { Anomaly, DataSource, Layer } from '@prisma/client';
+import type { Anomaly, DataSource, Layer, Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { COUNTRY_BY_CODE } from '../constants/countries.js';
 import { checkSource } from '../integrations/cloudflare/source.js';
@@ -118,8 +118,9 @@ async function syncSeries(
   layer: Layer,
   opts: { countryCode?: string; direction?: 'ORIGIN' | 'TARGET' },
 ): Promise<{ created: boolean; anomalies: Anomaly[] }> {
+  // L7 has no direction in Radar, only a location filter: its country series are `L7:location:<cc>`.
   const seriesKey = opts.countryCode
-    ? `${layer}:${opts.direction!.toLowerCase()}:${opts.countryCode}`
+    ? `${layer}:${(opts.direction ?? 'location').toLowerCase()}:${opts.countryCode}`
     : `${layer}:global`;
   const res = await guard(ctx, `timeseries ${seriesKey}`, () =>
     ctx.radar.timeseries(layer, {
@@ -216,16 +217,33 @@ async function watchedCountries(source: DataSource) {
  * RETENTION_DAYS, and every stored series except the newest copy per series and source.
  * Anomalies and alerts are small and kept as history.
  */
-export async function pruneOldData() {
-  const cutoff = new Date(Date.now() - env.RETENTION_DAYS * 86_400_000);
-  const snapshots = await prisma.attackSnapshot.deleteMany({ where: { fetchedAt: { lt: cutoff } } });
-  const series = await prisma.$executeRaw`
+/** `db` and `now` exist so the test can run this inside a transaction it rolls back. */
+export async function pruneOldData(db: Prisma.TransactionClient = prisma, now = Date.now()) {
+  const cutoff = new Date(now - env.RETENTION_DAYS * 86_400_000);
+  // The newest snapshot of each layer and source always stays, however old: if syncing stops for longer
+  // than the retention period, the dashboard keeps showing the last data instead of going empty.
+  const newest = await Promise.all(
+    (['L3', 'L7'] as const).flatMap((layer) =>
+      (['CLOUDFLARE', 'DEMO'] as const).map((source) =>
+        db.attackSnapshot.findFirst({
+          where: { layer, source },
+          orderBy: { fetchedAt: 'desc' },
+          select: { id: true },
+        }),
+      ),
+    ),
+  );
+  const keep = newest.flatMap((s) => (s ? [s.id] : []));
+  const snapshots = await db.attackSnapshot.deleteMany({
+    where: { fetchedAt: { lt: cutoff }, id: { notIn: keep } },
+  });
+  const series = await db.$executeRaw`
     DELETE FROM "AttackTimeSeries" a
     WHERE EXISTS (
       SELECT 1 FROM "AttackTimeSeries" b
       WHERE b."seriesKey" = a."seriesKey" AND b.source = a.source AND b."fetchedAt" > a."fetchedAt"
     )`;
-  const logs = await prisma.synchronizationLog.deleteMany({ where: { startedAt: { lt: cutoff } } });
+  const logs = await db.synchronizationLog.deleteMany({ where: { startedAt: { lt: cutoff } } });
   return { snapshots: snapshots.count, series, syncLogs: logs.count };
 }
 
@@ -248,10 +266,15 @@ export async function runSync() {
       if (r.created) seriesCreated++;
       anomalies.push(...r.anomalies);
     }
+    // Both layers per watched country, so COUNTRY alert rules fire for L7 as well as L3.
     for (const cc of await watchedCountries(source)) {
-      const r = await syncSeries(ctx, 'L3', { countryCode: cc, direction: 'TARGET' });
-      if (r.created) seriesCreated++;
-      anomalies.push(...r.anomalies);
+      for (const r of [
+        await syncSeries(ctx, 'L3', { countryCode: cc, direction: 'TARGET' }),
+        await syncSeries(ctx, 'L7', { countryCode: cc }),
+      ]) {
+        if (r.created) seriesCreated++;
+        anomalies.push(...r.anomalies);
+      }
     }
   } catch (err) {
     ctx.errors.push((err as Error).message);

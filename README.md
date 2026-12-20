@@ -112,7 +112,7 @@ data on startup. Postgres, Redis and the backend listen on this machine only.
 ### On a server, with HTTPS
 
 1. Copy `.env.example` to `.env` (next to `docker-compose.yml`) and fill it in: data store passwords, your domain as
-   `DOMAIN` and `CORS_ORIGIN=https://<domain>`, `TRUST_PROXY=2` and `FRONTEND_BIND=127.0.0.1`. If you set
+   `DOMAIN` and `CORS_ORIGIN=https://<domain>`, and `TRUST_PROXY=2`. If you set
    `REDIS_PASSWORD`, backend/.env needs no change: compose builds the container's `REDIS_URL` itself.
 2. In `backend/.env`, set the Cloudflare token and a long random `ADMIN_TOKEN` (`openssl rand -hex 32`).
 3. Point the domain's DNS at the server, open ports 80 and 443, and run:

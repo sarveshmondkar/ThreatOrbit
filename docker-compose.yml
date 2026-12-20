@@ -53,8 +53,9 @@ services:
     profiles: [app, https]
     build: ./frontend
     depends_on: [backend]
-    # Plain HTTP. Set FRONTEND_BIND=127.0.0.1 on a server so only Caddy (HTTPS) is public.
-    ports: ['${FRONTEND_BIND:-0.0.0.0}:8080:80']
+    # Plain HTTP, this machine only by default, so a server never serves HTTP next to Caddy's HTTPS by
+    # accident. Set FRONTEND_BIND=0.0.0.0 only to open it to your local network without HTTPS.
+    ports: ['${FRONTEND_BIND:-127.0.0.1}:8080:80']
 
   caddy:
     profiles: [https]

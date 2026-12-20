@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 import { redis } from '../src/lib/redis.js';
@@ -42,6 +42,34 @@ describe('API', () => {
       expect(r.body.error.message).toMatch(/try again/);
     } finally {
       await redis.del(...keys);
+    }
+  });
+
+  it('shares one budget unit between identical requests that arrive together', async () => {
+    const { budgetKey, UPSTREAM_PER_MINUTE } = await import('../src/modules/analytics/analytics.service.js');
+    const keys = [budgetKey(), budgetKey(Date.now() + 60_000)];
+    for (const k of keys) await redis.set(k, UPSTREAM_PER_MINUTE, 'EX', 120); // spent, so nothing reaches Cloudflare
+    await redis.del('threatorbit:radar:CLOUDFLARE:ts:L3:362d:DE:TARGET');
+    try {
+      const url = '/api/analytics/timeseries?range=362d&location=DE&direction=TARGET';
+      await Promise.all([request(app).get(url).expect(503), request(app).get(url).expect(503)]);
+      const used = Math.max(...(await Promise.all(keys.map((k) => redis.get(k)))).map(Number));
+      expect(used).toBe(UPSTREAM_PER_MINUTE + 1);
+    } finally {
+      await redis.del(...keys);
+    }
+  });
+
+  it('refuses uncached Cloudflare queries when Redis is down instead of sending them all upstream', async () => {
+    const spy = vi.spyOn(redis, 'incr').mockRejectedValueOnce(new Error('redis down'));
+    await redis.del('threatorbit:radar:CLOUDFLARE:ts:L3:361d:FR:TARGET');
+    try {
+      const r = await request(app)
+        .get('/api/analytics/timeseries?range=361d&location=FR&direction=TARGET')
+        .expect(503);
+      expect(r.body.error.message).toMatch(/temporarily unavailable/);
+    } finally {
+      spy.mockRestore();
     }
   });
 

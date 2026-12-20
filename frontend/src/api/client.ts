@@ -29,7 +29,8 @@ export async function request<T>(path: string, init?: RequestInit & { query?: Qu
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      ...(init?.method && init.method !== 'GET' && localStorage.getItem(ADMIN_TOKEN_KEY)
+      // Sent on every request: writes need it, and the health page shows error details to admins.
+      ...(localStorage.getItem(ADMIN_TOKEN_KEY)
         ? { Authorization: `Bearer ${localStorage.getItem(ADMIN_TOKEN_KEY)}` }
         : {}),
       ...init?.headers,

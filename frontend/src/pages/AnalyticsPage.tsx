@@ -6,6 +6,7 @@ import { StackedShares } from '@/components/charts/StackedShares';
 import { C } from '@/components/charts/theme';
 import { CountryName } from '@/components/shared/CountryName';
 import { CsvButton } from '@/components/shared/CsvButton';
+import { activityCsvRows } from '@/utils/csv';
 import { Panel, Stat } from '@/components/shared/Panel';
 import { RankList } from '@/components/shared/RankList';
 import { Segmented } from '@/components/shared/Segmented';
@@ -81,7 +82,7 @@ export default function AnalyticsPage() {
         actions={
           <CsvButton
             filename={`activity-${range}.csv`}
-            rows={() => (l3.data?.points ?? []).map((p, i) => ({ time: p.t, l3_relative: p.v, l7_relative: l7.data?.points[i]?.v ?? '' }))}
+            rows={() => activityCsvRows(l3.data?.points ?? [], l7.data?.points ?? [])}
           />
         }
       >

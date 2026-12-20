@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { env, hasToken } from '../../config/env.js';
 import { getSource } from '../../integrations/cloudflare/source.js';
+import { isAdmin } from '../../middlewares/admin.js';
 import { prisma } from '../../lib/prisma.js';
 import { cacheStats, redis, WORKER_HEARTBEAT_KEY } from '../../lib/redis.js';
 import { asyncHandler, ok } from '../../utils/http.js';
@@ -25,7 +26,13 @@ healthRouter.get('/live', (_req, res) => ok(res, { status: 'ok' }));
 
 healthRouter.get(
   '/status',
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    // Raw error text (Cloudflare, database, Redis, sync failures) is for admins; everyone else sees only status.
+    const admin = isAdmin(req);
+    const detail = <T extends string | null | undefined>(s: T) =>
+      admin ? s : s ? 'details hidden: needs the admin token' : s;
+    const redactLog = <L extends { error: string | null } | null>(l: L) =>
+      l ? { ...l, error: detail(l.error) } : l;
     const [database, redisCheck] = await Promise.all([
       timed(() => prisma.$queryRaw`SELECT 1`),
       timed(() => redis.ping()),
@@ -51,7 +58,7 @@ healthRouter.get(
       cloudflare: {
         configured: hasToken,
         token: source.token,
-        tokenDetail: source.detail,
+        tokenDetail: detail(source.detail),
         tokenCheckedAt: source.checkedAt,
         reachable: lastSync ? lastSync.status !== 'FAILED' : null,
         avgLatencyMs: lastSync?.avgLatencyMs ?? null,
@@ -60,15 +67,15 @@ healthRouter.get(
       },
       sync: {
         intervalMinutes: env.SYNC_INTERVAL_MINUTES,
-        last: lastSync,
+        last: redactLog(lastSync),
         lastSuccessAt: lastSuccess?.finishedAt ?? null,
         nextAt: scheduler?.next ? new Date(scheduler.next) : null,
-        recentFailures: recentFailed,
+        recentFailures: recentFailed.map(redactLog),
       },
       freshness: fresh,
       worker: { enabled: env.RUN_WORKER, alive: heartbeat !== null, lastHeartbeat: heartbeat, queue: counts },
-      database,
-      redis: redisCheck,
+      database: { ...database, error: detail(database.error) },
+      redis: { ...redisCheck, error: detail(redisCheck.error) },
       cache,
     });
   }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countryActivity, linksForCountry, relativeStrength, type Link } from '../src/features/viz';
-import { toCsv } from '../src/utils/csv';
+import { activityCsvRows, toCsv } from '../src/utils/csv';
 import { pct, prettyKey, shortTick } from '../src/utils/format';
 
 const at = (code: string, lat = 1, lng = 1) => ({ code, lat, lng });
@@ -54,5 +54,15 @@ describe('format', () => {
   });
   it('gives two hourly ticks on the same day different 7d labels', () => {
     expect(shortTick('2026-12-08T03:00:00Z', '7d')).not.toBe(shortTick('2026-12-08T15:00:00Z', '7d'));
+  });
+  it('pairs L3 and L7 CSV values by timestamp, not by position', () => {
+    const rows = activityCsvRows(
+      [{ t: '2026-12-01T01:00:00Z', v: 10 }, { t: '2026-12-01T02:00:00Z', v: 20 }],
+      [{ t: '2026-12-01T02:00:00Z', v: 5 }],
+    );
+    expect(rows).toEqual([
+      { time: '2026-12-01T01:00:00Z', l3_relative: 10, l7_relative: '' },
+      { time: '2026-12-01T02:00:00Z', l3_relative: 20, l7_relative: 5 },
+    ]);
   });
 });

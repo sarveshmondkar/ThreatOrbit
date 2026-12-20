@@ -2,14 +2,15 @@ import { Redis } from 'ioredis';
 import { env } from '../config/env.js';
 import { logger } from './logger.js';
 
-/** BullMQ requires maxRetriesPerRequest: null on its connections. */
-export const createRedis = () => {
-  const client = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+/** BullMQ requires maxRetriesPerRequest: null (retry forever) on its connections. */
+export const createRedis = (maxRetriesPerRequest: number | null = null) => {
+  const client = new Redis(env.REDIS_URL, { maxRetriesPerRequest });
   client.on('error', (err) => logger.warn({ err: err.message }, 'redis error'));
   return client;
 };
 
-export const redis = createRedis();
+// Cache, budget and status calls must fail fast when Redis is down, not wait forever like BullMQ's.
+export const redis = createRedis(2);
 
 const STATS_KEY = 'threatorbit:cache:stats';
 
