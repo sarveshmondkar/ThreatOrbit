@@ -76,6 +76,11 @@ Each step is guarded. If one call fails, the run is marked `PARTIAL` and carries
 `FAILED` and a deduplicated SYSTEM alert is raised. Stored data keeps being served, and the API's freshness flag
 (`stale`) turns true after 3 missed intervals plus 30 minutes, or right after a failed run.
 
+A layer snapshot is stored only when every one of its calls succeeded, so a failed distribution never replaces a
+complete snapshot with one missing that chart. Alerts are raised from the database at the end of each run: every
+anomaly from the last 6 hours not yet checked against the rules (`alertsCheckedAt` is null). An anomaly stored by a
+run that crashed before alerting is picked up by the next run.
+
 ## Anomaly detection
 
 `rollingZScores(values, { window, threshold, minPoints })`:
@@ -94,7 +99,8 @@ Severity is derived from z relative to the rule threshold: ≥1.2× medium, ≥1
 The worker publishes `sync:completed` (with `changed` and `sourceChanged` flags) and `alert:new` on a
 Redis channel. Each API process relays them to Socket.IO clients. The frontend does not trust event payloads as
 data. It invalidates the related queries and refetches from REST, and only when `changed` is true. socket.io-client
-reconnects with backoff, and the top bar shows the channel state.
+reconnects with backoff, and the top bar shows the channel state. Each API process accepts at most 20 live
+connections per client IP (found like Express's `trust proxy`) and 5000 in all.
 
 ## Frontend
 

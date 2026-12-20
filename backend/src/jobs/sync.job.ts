@@ -81,7 +81,9 @@ async function syncLayerSnapshot(ctx: Ctx, layer: LayerCode) {
   ];
   for (const dim of DIMENSIONS[layer]) {
     const s = await guard(ctx, `${layer} summary/${dim}`, () => ctx.radar.summary(layer, dim, w));
-    if (s) metrics.push(...toDistribution(dim, s.summary_0));
+    // A snapshot missing a distribution would replace a complete one and blank that chart: keep the last one.
+    if (!s) return null;
+    metrics.push(...toDistribution(dim, s.summary_0));
   }
   const connections = toConnections(attacks.top_0);
   const contentHash = hashOf({ connections, metrics });
@@ -247,6 +249,25 @@ export async function pruneOldData(db: Prisma.TransactionClient = prisma, now = 
   return { snapshots: snapshots.count, series, syncLogs: logs.count };
 }
 
+/**
+ * Raises alerts for recent anomalies not yet checked against the rules, then marks them checked. Reading them
+ * from the database instead of this run's memory means a crash between storing and alerting loses nothing:
+ * the next sync picks them up. A crash after alerting but before marking repeats them, and the rule cooldown
+ * drops the repeat.
+ */
+export async function alertPendingAnomalies(source: DataSource, now = Date.now()) {
+  const pending = await prisma.anomaly.findMany({
+    where: { source, alertsCheckedAt: null, timestamp: { gte: new Date(now - ALERTABLE_AGE_MS) } },
+    orderBy: { timestamp: 'asc' },
+  });
+  await alertOnAnomalies(pending);
+  await prisma.anomaly.updateMany({
+    where: { id: { in: pending.map((a) => a.id) } },
+    data: { alertsCheckedAt: new Date(now) },
+  });
+  return pending.length;
+}
+
 export async function runSync() {
   const { state, changed: sourceChanged } = await checkSource();
   const { source } = state;
@@ -307,8 +328,7 @@ export async function runSync() {
     .then((removed) => logger.debug({ removed }, 'old data pruned'))
     .catch((err: Error) => logger.warn({ err: err.message }, 'pruning old data failed'));
 
-  const fresh = anomalies.filter((a) => Date.now() - a.timestamp.getTime() <= ALERTABLE_AGE_MS);
-  await alertOnAnomalies(fresh);
+  await alertPendingAnomalies(source);
 
   if (status !== 'SUCCESS') {
     await raiseAlert(

@@ -161,11 +161,14 @@ model Anomaly {
   normalization String
   source       DataSource
   detectedAt   DateTime @default(now())
+  /// When it was checked against the alert rules; null = still to do (picked up by the next sync after a crash).
+  alertsCheckedAt DateTime?
 
   alerts Alert[]
 
   @@unique([seriesKey, timestamp, source])
   @@index([detectedAt])
+  @@index([alertsCheckedAt])
   @@index([countryCode])
 }
 
