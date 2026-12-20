@@ -32,12 +32,18 @@ export const openapi = {
     title: 'ThreatOrbit API',
     version: '1.0.0',
     description:
-      'Passive DDoS threat-intelligence API backed by Cloudflare Radar (CC BY-NC 4.0). Values are normalized shares or min-max activity, never raw attack counts. Requests that change something (POST, PUT, PATCH, DELETE) need `Authorization: Bearer <ADMIN_TOKEN>`.',
+      'Passive DDoS threat-intelligence API backed by Cloudflare Radar (CC BY-NC 4.0). Values are normalized shares or min-max activity, never raw attack counts. Requests that change something (POST, PUT, PATCH, DELETE) need an admin session cookie (from `POST /auth/login`) or `Authorization: Bearer <ADMIN_TOKEN>`.',
   },
   servers: [{ url: '/api' }],
   components: {
     securitySchemes: {
-      admin: { type: 'http', scheme: 'bearer', description: 'ADMIN_TOKEN, required for every write request' },
+      admin: { type: 'http', scheme: 'bearer', description: 'ADMIN_TOKEN, for scripts and tools' },
+      session: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'threatorbit_admin',
+        description: 'HttpOnly session cookie set by POST /auth/login',
+      },
     },
     schemas: {
       Envelope: {
@@ -65,6 +71,28 @@ export const openapi = {
     },
   },
   paths: {
+    '/auth/login': {
+      post: {
+        tags: ['auth'],
+        summary: 'Exchange the ADMIN_TOKEN for an HttpOnly session cookie (10 tries a minute per IP)',
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: { type: 'object', required: ['token'], properties: { token: { type: 'string' } } },
+            },
+          },
+        },
+        responses: { 200: { description: 'Signed in' }, 401: { description: 'Wrong token' } },
+      },
+    },
+    '/auth/logout': {
+      post: {
+        tags: ['auth'],
+        summary: 'Clear the admin session cookie',
+        responses: { 200: { description: 'Signed out' } },
+      },
+    },
+    '/auth/session': get('Whether this request has admin rights', [], 'auth'),
     '/meta': get('Mode (LIVE/DEMO), attribution and data notes', [], 'meta'),
     '/attacks/overview': get('Latest stored snapshot per layer + freshness', [layerAll], 'attacks'),
     '/attacks/connections': get(
@@ -235,7 +263,12 @@ export const openapi = {
   },
 };
 
-// Every write operation needs the admin token.
-for (const ops of Object.values(openapi.paths) as Record<string, Record<string, unknown>>[]) {
-  for (const m of ['post', 'put', 'patch', 'delete']) if (ops[m]) ops[m].security = [{ admin: [] }];
+// Every write operation needs admin rights (session cookie or bearer token); signing in and out don't.
+for (const [path, ops] of Object.entries(openapi.paths) as [
+  string,
+  Record<string, Record<string, unknown>>,
+][]) {
+  if (path.startsWith('/auth/')) continue;
+  for (const m of ['post', 'put', 'patch', 'delete'])
+    if (ops[m]) ops[m].security = [{ session: [] }, { admin: [] }];
 }

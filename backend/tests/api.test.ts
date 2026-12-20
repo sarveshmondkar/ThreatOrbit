@@ -111,4 +111,36 @@ describe('API', () => {
     expect(r.body.data.database.ok).toBe(true);
     expect(r.body.data.redis.ok).toBe(true);
   });
+
+  it.skipIf(!process.env.ADMIN_TOKEN)(
+    'signs in with an HttpOnly cookie that authorizes same-site writes only',
+    async () => {
+      await request(app).post('/api/auth/login').send({ token: 'wrong' }).expect(401);
+      const r = await request(app)
+        .post('/api/auth/login')
+        .send({ token: process.env.ADMIN_TOKEN })
+        .expect(200);
+      const cookie = String(r.headers['set-cookie']).split(';')[0];
+      expect(String(r.headers['set-cookie'])).toMatch(/HttpOnly/i);
+      expect(String(r.headers['set-cookie'])).toMatch(/SameSite=Strict/i);
+      expect(cookie).not.toContain(process.env.ADMIN_TOKEN!);
+      expect((await request(app).get('/api/auth/session').set('Cookie', cookie)).body.data.admin).toBe(true);
+      // An invalid rule body: 400 means the write got past the admin check, without changing anything.
+      await request(app).post('/api/alert-rules').send({}).expect(401);
+      await request(app).post('/api/alert-rules').set('Cookie', cookie).send({}).expect(400);
+      await request(app)
+        .post('/api/alert-rules')
+        .set('Cookie', cookie)
+        .set('Origin', 'https://evil.example')
+        .send({})
+        .expect(403);
+      await request(app)
+        .post('/api/alert-rules')
+        .set('Cookie', 'threatorbit_admin=9999999999999.forged')
+        .send({})
+        .expect(401);
+      const out = await request(app).post('/api/auth/logout').set('Cookie', cookie).expect(200);
+      expect(String(out.headers['set-cookie'])).toMatch(/threatorbit_admin=;/);
+    },
+  );
 });

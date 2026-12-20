@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { ADMIN_TOKEN_KEY } from '@/api/client';
-import { useMeta } from '@/api/hooks';
+import { useAuth, useMeta, useSession } from '@/api/hooks';
 import { Panel } from '@/components/shared/Panel';
 import { Segmented } from '@/components/shared/Segmented';
 import { VizControls } from '@/components/shared/VizControls';
@@ -18,36 +17,42 @@ const ADMIN_STATUS = {
 
 function AdminTokenPanel() {
   const meta = useMeta();
-  const [saved, setSaved] = useState(() => !!localStorage.getItem(ADMIN_TOKEN_KEY));
+  const session = useSession();
+  const { login, logout } = useAuth();
   const [value, setValue] = useState('');
-  const save = (e: FormEvent) => {
+  const signedIn = meta.data?.adminToken === 'required' && session.data?.admin;
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    localStorage.setItem(ADMIN_TOKEN_KEY, value.trim());
-    setValue('');
-    setSaved(true);
-    toast.success('Admin token saved in this browser');
+    login.mutate(value.trim(), {
+      onSuccess: () => {
+        setValue('');
+        toast.success('Signed in as admin for 7 days');
+      },
+    });
   };
-  const clear = () => {
-    localStorage.removeItem(ADMIN_TOKEN_KEY);
-    setSaved(false);
-    toast('Admin token removed from this browser');
-  };
+  const signOut = () => logout.mutate(undefined, { onSuccess: () => toast('Signed out') });
   return (
-    <Panel title="Admin access" subtitle="Saved in this browser only">
+    <Panel title="Admin access" subtitle="The token is checked once; this browser keeps only a sign-in cookie scripts can't read">
       <p className="mb-2 text-xs text-muted-foreground">{meta.data ? ADMIN_STATUS[meta.data.adminToken] : '—'}</p>
-      <form onSubmit={save} className="flex items-center gap-2">
-        <input
-          type="password"
-          autoComplete="off"
-          aria-label="Admin token"
-          placeholder={saved ? 'A token is saved. Enter a new one to replace it' : 'Paste the server ADMIN_TOKEN'}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="h-7 flex-1 rounded-md border bg-background/40 px-2 font-mono text-xs"
-        />
-        <Button size="xs" type="submit" disabled={!value.trim()}>Save</Button>
-        <Button size="xs" type="button" variant="outline" disabled={!saved} onClick={clear}>Remove</Button>
-      </form>
+      {signedIn ? (
+        <div className="flex items-center gap-2 text-xs">
+          <span className="flex-1">Signed in as admin.</span>
+          <Button size="xs" type="button" variant="outline" disabled={logout.isPending} onClick={signOut}>Sign out</Button>
+        </div>
+      ) : meta.data?.adminToken === 'required' ? (
+        <form onSubmit={submit} className="flex items-center gap-2">
+          <input
+            type="password"
+            autoComplete="off"
+            aria-label="Admin token"
+            placeholder="Paste the server ADMIN_TOKEN"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="h-7 flex-1 rounded-md border bg-background/40 px-2 font-mono text-xs"
+          />
+          <Button size="xs" type="submit" disabled={!value.trim() || login.isPending}>Sign in</Button>
+        </form>
+      ) : null}
     </Panel>
   );
 }

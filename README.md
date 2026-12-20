@@ -26,7 +26,7 @@ ThreatOrbit only monitors. It has no attack, flooding or load-testing features.
 | Anomalies | Rolling z-score explorer with adjustable window and threshold, plus the stored anomaly log |
 | Alerts | Rule-based alerts (global or country, per layer, z threshold, cooldown), severity, read/unread, history, notification center, toast on new alert |
 | System Health | Radar connectivity, latency, last and next sync, freshness, queue counts, failed syncs, worker heartbeat, Postgres and Redis checks, cache hit ratio, manual sync |
-| Settings | Default range and layer, visualization preferences, attribution |
+| Settings | Default range and layer, visualization preferences, admin sign-in, attribution |
 
 ## Stack
 
@@ -80,7 +80,7 @@ The token stays on the server. The browser only talks to the ThreatOrbit API.
 | `DATABASE_URL` | `postgresql://threatorbit:threatorbit@localhost:5433/threatorbit` | Postgres connection |
 | `REDIS_URL` | `redis://localhost:6379` | Cache, queue, pub/sub |
 | `CLOUDFLARE_API_TOKEN` | empty (no data until set) | Radar API token |
-| `ADMIN_TOKEN` | empty | Needed for every change (alert rules, marking alerts read, manual sync). Enter it in the app's Settings page. If empty, changes are allowed in development and refused when `NODE_ENV=production` |
+| `ADMIN_TOKEN` | empty | Needed for every change (alert rules, marking alerts read, manual sync). Sign in with it on the app's Settings page: the browser then holds only an HttpOnly, SameSite=Strict session cookie (7 days; changing the token signs everyone out), never the token. Scripts can send `Authorization: Bearer <token>` instead. If empty, changes are allowed in development and refused when `NODE_ENV=production` |
 | `RETENTION_DAYS` | `30` | Snapshots and sync logs older than this are deleted after each sync; only the newest copy of each time series is kept |
 | `SYNC_INTERVAL_MINUTES` | `5` | Worker schedule. A snapshot is stored only when Radar's data changed since the last one |
 | `RUN_WORKER` | `true` | Run the BullMQ worker in this process. Set `false` on extra API replicas |

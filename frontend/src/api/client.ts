@@ -12,8 +12,9 @@ export class ApiError extends Error {
 
 const BASE = import.meta.env.VITE_API_URL ?? '';
 
-/** The server's ADMIN_TOKEN, entered in Settings and kept in this browser only. Sent with every change. */
-export const ADMIN_TOKEN_KEY = 'threatorbit:admin-token';
+// Admin rights come from an HttpOnly session cookie set by POST /auth/login: no script can read it.
+// Older versions kept the raw token in localStorage; remove any left behind.
+localStorage.removeItem('threatorbit:admin-token');
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 const qs = (q?: Query) => {
@@ -27,14 +28,8 @@ const qs = (q?: Query) => {
 export async function request<T>(path: string, init?: RequestInit & { query?: Query }): Promise<Envelope<T>> {
   const res = await fetch(`${BASE}/api${path}${qs(init?.query)}`, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      // Sent on every request: writes need it, and the health page shows error details to admins.
-      ...(localStorage.getItem(ADMIN_TOKEN_KEY)
-        ? { Authorization: `Bearer ${localStorage.getItem(ADMIN_TOKEN_KEY)}` }
-        : {}),
-      ...init?.headers,
-    },
+    credentials: 'include', // the session cookie, also when VITE_API_URL points at another origin
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
   const body = (await res.json().catch(() => null)) as Envelope<T> | null;
   if (!res.ok || !body?.success) {

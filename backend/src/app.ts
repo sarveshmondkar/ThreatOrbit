@@ -15,6 +15,7 @@ import { anomaliesRouter } from './modules/anomalies/anomalies.routes.js';
 import { attacksRouter } from './modules/attacks/attacks.routes.js';
 import { countriesRouter } from './modules/countries/countries.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { authRouter } from './modules/auth.routes.js';
 import { metaRouter } from './modules/meta.routes.js';
 import { snapshotsRouter } from './modules/snapshots/snapshots.routes.js';
 
@@ -22,7 +23,8 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGIN.split(',') }));
+  // credentials: the admin session cookie, when the frontend is served from another origin (VITE_API_URL).
+  app.use(cors({ origin: env.CORS_ORIGIN.split(','), credentials: true }));
   app.use(express.json({ limit: '100kb' }));
   if (env.NODE_ENV !== 'test')
     app.use(
@@ -53,6 +55,7 @@ export function createApp() {
   app.use('/api/docs', helmet({ contentSecurityPolicy: false }), swaggerUi.serve, swaggerUi.setup(openapi));
   app.get('/api/openapi.json', (_req, res) => res.json(openapi));
 
+  app.use('/api/auth', authRouter);
   app.use('/api/meta', metaRouter);
   app.use('/api/attacks', attacksRouter);
   app.use('/api/analytics', analyticsRouter);

@@ -76,3 +76,19 @@ describe('isAdmin (health error details)', () => {
     expect(isAdmin(req())).toBe(true);
   });
 });
+
+describe('admin session value', () => {
+  it('expires, and rejects a tampered signature', async () => {
+    vi.resetModules();
+    process.env.ADMIN_TOKEN = 'secret-admin-token-0123456789abcdef';
+    process.env.NODE_ENV = 'production';
+    const { isValidSession, newSessionValue } = await import('../src/middlewares/admin.js');
+    const now = Date.now();
+    const v = newSessionValue(now);
+    expect(isValidSession(v, now)).toBe(true);
+    expect(isValidSession(v, now + 8 * 86_400_000)).toBe(false);
+    const [exp] = v.split('.');
+    expect(isValidSession(`${Number(exp) + 1}.${v.split('.')[1]}`, now)).toBe(false);
+    expect(isValidSession('garbage', now)).toBe(false);
+  });
+});

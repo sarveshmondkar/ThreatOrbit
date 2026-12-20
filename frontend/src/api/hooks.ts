@@ -149,3 +149,16 @@ export const useSaveRule = () =>
   );
 export const useDeleteRule = () => useInvalidating((id: string) => send('DELETE', `/alert-rules/${id}`), [['alert-rules']]);
 export const useTriggerSync = () => useInvalidating(() => send('POST', '/health/sync'), [['health']]);
+
+/** Whether this browser has admin rights (session cookie, or a development server without a token). */
+export const useSession = () =>
+  useQuery({ queryKey: ['session'], queryFn: () => get<{ admin: boolean }>('/auth/session') });
+/** Sign in or out, then refetch everything: what the server shows (health details) depends on it. */
+export function useAuth() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries();
+  return {
+    login: useMutation({ mutationFn: (token: string) => send('POST', '/auth/login', { token }), onSuccess: refresh }),
+    logout: useMutation({ mutationFn: () => send('POST', '/auth/logout'), onSuccess: refresh }),
+  };
+}
